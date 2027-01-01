@@ -3,6 +3,7 @@ import { settingsStore } from "@/utils/store";
 import { invoke } from "@tauri-apps/api/core";
 import { XMLParser } from "fast-xml-parser";
 import { useCallback, useEffect, useState } from "react";
+import { fromJsonFeed, readWebFeed } from "./webFeed";
 
 type Feed = { id: string; url: string; title?: string; enabled: boolean; addedAt: number };
 type FeedItem = {
@@ -81,84 +82,14 @@ export function useRssFeeds() {
 
   const parseRss = useCallback(async (url: string, force: boolean = false): Promise<FeedItem[]> => {
     try {
-      let text: string | undefined;
-      if (isTauri()) {
-        text = await invoke<string>("fetch_rss", { url, force });
-      } else {
-        // Web: try direct fetch, then optional proxy fallback via VITE_RSS_PROXY
-        try {
-          // Try cache first
-          const cacheKey = `rss:${url}`;
-          const cached = force ? null : sessionStorage.getItem(cacheKey);
-          if (cached) {
-            const parsed = JSON.parse(cached) as { at: number; body: string };
-            const fresh = Date.now() - parsed.at < 30 * 60 * 1000; // 30 minutes
-            if (fresh) {
-              text = parsed.body;
-              // fall through to parse
-            } else {
-              sessionStorage.removeItem(cacheKey);
-            }
-          }
-
-          if (!text) {
-            const proxy =
-              (import.meta.env.VITE_RSS_PROXY as string | undefined) ||
-              "https://cors-anywhere.com/{url}";
-            const proxied = proxy.includes("{url}")
-              ? proxy.replace("{url}", url)
-              : `${proxy}?url=${encodeURIComponent(url)}`;
-            const cacheKey = `rss:${proxied}`;
-            const cached = force ? null : sessionStorage.getItem(cacheKey);
-            if (cached) {
-              const parsed = JSON.parse(cached) as { at: number; body: string };
-              const fresh = Date.now() - parsed.at < 30 * 60 * 1000;
-              if (fresh) {
-                text = parsed.body;
-              } else {
-                sessionStorage.removeItem(cacheKey);
-              }
-            }
-            if (!text) {
-              const res = await fetch(proxied);
-              text = await res.text();
-              if (!force) {
-                sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), body: text }));
-              }
-            }
-          }
-        } catch (_err) {
-          const proxy =
-            (import.meta.env.VITE_RSS_PROXY as string | undefined) ||
-            "https://cors-anywhere.com/{url}";
-          const proxied = proxy.includes("{url}")
-            ? proxy.replace("{url}", url)
-            : `${proxy}?url=${encodeURIComponent(url)}`;
-          const cacheKey = `rss:${proxied}`;
-          const cached = force ? null : sessionStorage.getItem(cacheKey);
-          if (cached) {
-            const parsed = JSON.parse(cached) as { at: number; body: string };
-            const fresh = Date.now() - parsed.at < 30 * 60 * 1000;
-            if (fresh) {
-              text = parsed.body;
-            } else {
-              sessionStorage.removeItem(cacheKey);
-            }
-          }
-          if (!text) {
-            const res = await fetch(proxied);
-            text = await res.text();
-            if (!force) {
-              sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), body: text }));
-            }
-          }
-        }
-      }
+      const text = isTauri()
+        ? await invoke<string>("fetch_rss", { url, force })
+        : await readWebFeed(url, force);
       let entries: FeedItem[] = [];
-      if ((!entries || entries.length === 0) && text) {
+      if (text) {
         try {
           const fx = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
-          const xml = fx.parse(text);
+          const xml = text.trimStart().startsWith("{") ? fromJsonFeed(text) : fx.parse(text);
           const isRss = !!xml.rss || !!xml.channel;
           const isAtom = !!xml.feed;
           const source =
