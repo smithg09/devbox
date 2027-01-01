@@ -1,6 +1,13 @@
 import forge from "node-forge";
 import * as ed25519 from "@noble/ed25519";
 import {
+  openSshPrivateKey,
+  rsaFields,
+  rsaPublicBlob,
+  ed25519Fields,
+  ed25519Pkcs8,
+} from "./openssh";
+import {
   KeyAlgorithm,
   KeyFormat,
   KeyGenerationOptions,
@@ -64,8 +71,8 @@ async function generateRSAKeyPair(
       }
 
       try {
-        const publicKey = formatPublicKey(keyPair.publicKey, format, comment);
-        const privateKey = formatPrivateKey(keyPair.privateKey, format, passphrase);
+        const publicKey = formatPublicKey(keyPair.privateKey, comment);
+        const privateKey = formatPrivateKey(keyPair.privateKey, format, comment, passphrase);
         const fingerprint = generateRSAFingerprint(keyPair.publicKey);
 
         resolve({
@@ -136,16 +143,17 @@ async function generateED25519KeyPair(
         .join("")
     );
 
-    // Convert private key to base64 for storage
-    const privateKeyBase64 = forge.util.encode64(
-      Array.from(privateKey)
-        .map(b => String.fromCharCode(b))
-        .join("")
-    );
-
     // Format keys
     const formattedPublicKey = `ssh-ed25519 ${publicKeyBase64}${comment ? " " + comment : ""}`;
-    const formattedPrivateKey = formatED25519PrivateKey(privateKeyBase64, format, passphrase);
+    const formattedPrivateKey =
+      format === "openssh"
+        ? openSshPrivateKey(
+            sshWireFormat,
+            ed25519Fields(privateKey, publicKey),
+            comment,
+            passphrase
+          )
+        : ed25519Pkcs8(privateKey, passphrase);
 
     // Generate fingerprints using the SSH wire format
     const fingerprint = generateED25519Fingerprint(sshWireFormat);
@@ -166,64 +174,10 @@ async function generateED25519KeyPair(
   }
 }
 
-/**
- * Format public key for output
- */
-function formatPublicKey(
-  publicKey: forge.pki.rsa.PublicKey,
-  format: KeyFormat,
-  comment?: string
-): string {
-  if (format === "openssh") {
-    // Create SSH wire format for RSA public key
-    const algorithmName = "ssh-rsa";
-    const algorithmNameBytes = new TextEncoder().encode(algorithmName);
-
-    // Get RSA components (n and e)
-    const nBytes = new Uint8Array(publicKey.n.toByteArray());
-    const eBytes = new Uint8Array(publicKey.e.toByteArray());
-
-    // Calculate total length
-    const algorithmNameLengthBytes = new Uint8Array(4);
-    const eLengthBytes = new Uint8Array(4);
-    const nLengthBytes = new Uint8Array(4);
-
-    new DataView(algorithmNameLengthBytes.buffer).setUint32(0, algorithmNameBytes.length, false);
-    new DataView(eLengthBytes.buffer).setUint32(0, eBytes.length, false);
-    new DataView(nLengthBytes.buffer).setUint32(0, nBytes.length, false);
-
-    // Combine all parts
-    const sshWireFormat = new Uint8Array(
-      algorithmNameLengthBytes.length +
-        algorithmNameBytes.length +
-        eLengthBytes.length +
-        eBytes.length +
-        nLengthBytes.length +
-        nBytes.length
-    );
-
-    let offset = 0;
-    sshWireFormat.set(algorithmNameLengthBytes, offset);
-    offset += algorithmNameLengthBytes.length;
-    sshWireFormat.set(algorithmNameBytes, offset);
-    offset += algorithmNameBytes.length;
-    sshWireFormat.set(eLengthBytes, offset);
-    offset += eLengthBytes.length;
-    sshWireFormat.set(eBytes, offset);
-    offset += eBytes.length;
-    sshWireFormat.set(nLengthBytes, offset);
-    offset += nLengthBytes.length;
-    sshWireFormat.set(nBytes, offset);
-
-    const pubKeyBase64 = forge.util.encode64(
-      Array.from(sshWireFormat)
-        .map(b => String.fromCharCode(b))
-        .join("")
-    );
-    return `ssh-rsa ${pubKeyBase64}${comment ? " " + comment : ""}`;
-  } else {
-    return forge.pki.publicKeyToPem(publicKey);
-  }
+/** Servers want this one line, whichever format the private key is in. */
+function formatPublicKey(key: forge.pki.rsa.PrivateKey, comment?: string): string {
+  const blob = String.fromCharCode(...rsaPublicBlob(key));
+  return `ssh-rsa ${forge.util.encode64(blob)}${comment ? " " + comment : ""}`;
 }
 
 /**
@@ -232,60 +186,15 @@ function formatPublicKey(
 function formatPrivateKey(
   privateKey: forge.pki.rsa.PrivateKey,
   format: KeyFormat,
+  comment = "",
   passphrase?: string
 ): string {
   if (format === "openssh") {
-    // Convert to OpenSSH format
-    let pem = forge.pki.privateKeyToPem(privateKey);
-
-    if (passphrase) {
-      // Encrypt the private key
-      pem = forge.pki.encryptRsaPrivateKey(privateKey, passphrase);
-    }
-
-    // Convert PEM to OpenSSH format (simplified)
-    return pem
-      .replace(/-----BEGIN RSA PRIVATE KEY-----/, "-----BEGIN OPENSSH PRIVATE KEY-----")
-      .replace(/-----END RSA PRIVATE KEY-----/, "-----END OPENSSH PRIVATE KEY-----");
-  } else {
-    if (passphrase) {
-      return forge.pki.encryptRsaPrivateKey(privateKey, passphrase);
-    }
-    return forge.pki.privateKeyToPem(privateKey);
+    return openSshPrivateKey(rsaPublicBlob(privateKey), rsaFields(privateKey), comment, passphrase);
   }
-}
-
-/**
- * Format ED25519 private key
- */
-function formatED25519PrivateKey(
-  privateKeyBase64: string,
-  format: KeyFormat,
-  passphrase?: string
-): string {
-  if (format === "openssh") {
-    // OpenSSH format for ED25519 private key
-    const header = "-----BEGIN OPENSSH PRIVATE KEY-----";
-    const footer = "-----END OPENSSH PRIVATE KEY-----";
-
-    // Simple implementation - in production, you'd want proper OpenSSH key format
-    const keyData = privateKeyBase64.match(/.{1,64}/g)?.join("\n") || privateKeyBase64;
-
-    if (passphrase) {
-      // Note: This is a simplified implementation
-      // In production, you'd properly encrypt the key
-      return `${header}\n${keyData}\n${footer}`;
-    }
-
-    return `${header}\n${keyData}\n${footer}`;
-  } else {
-    // PEM format for ED25519 private key
-    const header = "-----BEGIN PRIVATE KEY-----";
-    const footer = "-----END PRIVATE KEY-----";
-    const keyData = privateKeyBase64.match(/.{1,64}/g)?.join("\n") || privateKeyBase64;
-
-    return `${header}\n${keyData}\n${footer}`;
-  }
+  return passphrase
+    ? forge.pki.encryptRsaPrivateKey(privateKey, passphrase, { algorithm: "aes256" })
+    : forge.pki.privateKeyToPem(privateKey);
 }
 
 /**
@@ -345,7 +254,7 @@ function generateRSAFingerprint(publicKey: forge.pki.rsa.PublicKey) {
   // SHA256 fingerprint
   const sha256 = forge.md.sha256.create();
   sha256.update(pubKeyBytes);
-  const sha256Fingerprint = `SHA256:${forge.util.encode64(sha256.digest().getBytes())}`;
+  const sha256Fingerprint = `SHA256:${forge.util.encode64(sha256.digest().getBytes()).replace(/=+$/, "")}`;
 
   return {
     md5: md5Fingerprint,
@@ -372,7 +281,7 @@ function generateED25519Fingerprint(sshWireFormat: Uint8Array) {
   const sha256 = forge.md.sha256.create();
   sha256.update(pubKeyBytes);
   const sha256Hash = sha256.digest();
-  const sha256Fingerprint = `SHA256:${forge.util.encode64(sha256Hash.getBytes())}`;
+  const sha256Fingerprint = `SHA256:${forge.util.encode64(sha256Hash.getBytes()).replace(/=+$/, "")}`;
 
   return {
     md5: md5Fingerprint,

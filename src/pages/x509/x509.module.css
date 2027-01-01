@@ -1,0 +1,96 @@
+.details {
+  display: grid;
+  align-content: start;
+  gap: 28px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 24px 24px 32px;
+  overflow: auto;
+}
+.details > * {
+  width: 100%;
+  max-width: 860px;
+}
+.details h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 660;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  color: #fff;
+}
+.details header p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--app-soft);
+}
+.details h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 620;
+}
+
+.validity {
+  display: grid;
+  gap: 10px;
+}
+.track {
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff17;
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--code-string);
+}
+.validity[data-tone="busy"] .track i {
+  background: #f0c36a;
+}
+.validity[data-tone="error"] .track i {
+  background: var(--code-error);
+}
+.dates {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--app-soft);
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 13.5px/1.5 var(--mono);
+  color: var(--code-key);
+  overflow-wrap: anywhere;
+}
+
+.extensions {
+  margin: 0;
+  font-size: 13.5px;
+}
+.extensions > div {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff0d;
+}
+.extensions small {
+  display: block;
+  margin-top: 2px;
+  font: 11.5px/1.4 var(--mono);
+  color: var(--app-soft);
+}
+.extensions dd {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

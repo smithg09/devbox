@@ -46,6 +46,10 @@ export function buildUrl(parts: {
   const hash = parts.hash ? `#${parts.hash}` : "";
   const query = parts.query ? `?${parts.query}` : "";
   const scheme = parts.scheme ? `${parts.scheme}:` : "";
+  // Addresses such as mailto: have no host, so they get no slashes either.
+  if (!parts.hostname && parts.scheme !== "file") {
+    return `${scheme}${parts.path ?? ""}${query}${hash}`;
+  }
   return `${scheme}//${auth}${parts.hostname}${port}${path}${query}${hash}`;
 }
 
@@ -54,9 +58,12 @@ export type Pair = { key: string; value: string };
 export function parseQuery(raw: string): Pair[] {
   if (!raw) return [];
   return raw.split("&").map(seg => {
-    const [k, v = ""] = seg.split("=");
+    // Only the first "=" separates. Tokens and Base64 values often end in more of them.
+    const at = seg.indexOf("=");
+    const k = at < 0 ? seg : seg.slice(0, at);
+    const v = at < 0 ? "" : seg.slice(at + 1);
     return {
-      key: decodeURIComponentSafe(k),
+      key: decodeURIComponentSafe(k.replace(/\+/g, "%20")),
       value: decodeURIComponentSafe(v.replace(/\+/g, "%20")),
     };
   });

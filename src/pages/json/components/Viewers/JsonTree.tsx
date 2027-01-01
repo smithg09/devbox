@@ -35,12 +35,16 @@ export function JsonTree({ value, collapsedDepth, onChange }: Props) {
           theme={[
             githubDarkTheme,
             {
-              container: {
-                backgroundColor: "transparent",
-              },
-              input: {
-                color: "white",
-              },
+              container: { backgroundColor: "transparent", fontFamily: "var(--mono)" },
+              input: { color: "white" },
+              property: "#9fb0ff",
+              string: "#8fdcb4",
+              number: "#8fd0ff",
+              boolean: "#f7a3c0",
+              null: "#f7a3c0",
+              bracket: "#a5a5a5",
+              itemCount: "#8f8f8f",
+              iconCollection: "#a5a5a5",
               collectionElement: {
                 cursor: "pointer",
               },

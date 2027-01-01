@@ -1,118 +1,136 @@
-.container {
-  height: 100vh;
-  overflow: hidden;
+.top {
+  display: grid;
+  gap: 12px;
 }
-
-.header {
-  background: var(--mantine-color-gray-0);
-  border-bottom: 1px solid var(--mantine-color-gray-3);
-  flex-shrink: 0;
-}
-
-:global([data-mantine-color-scheme="dark"]) .header {
-  background: var(--mantine-color-dark-8);
-  border-bottom: 1px solid var(--mantine-color-dark-4);
-}
-
-.content {
+.marked {
+  box-sizing: border-box;
+  height: 100%;
   overflow: auto;
-  overflow-x: hidden;
-  height: calc(100vh - 80px);
+  padding: 14px 16px;
+  font: 13px/1.7 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--app);
 }
-
-.patternInput {
-  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
-  font-size: 14px;
+.marked mark {
+  padding: 2px 0;
+  border-radius: 3px;
+  color: #fff;
+  background: #5a6cd680;
+  box-shadow: 0 1px 0 var(--tint-strong);
 }
-
-.testInput {
-  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
-  font-size: 14px;
-  min-height: 120px;
+.list {
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: 4px 16px;
+  overflow: auto;
+  list-style: none;
+  background: var(--app);
 }
-
-.resultsPanel {
-  background: var(--mantine-color-gray-0);
-  border: 1px solid var(--mantine-color-gray-3);
-  max-height: 400px;
-  overflow-y: auto;
+.list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff0a;
 }
-
-:global([data-mantine-color-scheme="dark"]) .resultsPanel {
-  background: var(--mantine-color-dark-8);
-  border: 1px solid var(--mantine-color-dark-4);
+.list code {
+  padding: 0;
+  font-size: 13px;
+  color: #fff;
+  background: none;
+  overflow-wrap: anywhere;
 }
-
-.matchHighlight {
-  background: #ffd700;
-  color: #000;
-  padding: 1px 3px;
-  border-radius: 2px;
-  font-weight: 500;
+.list span {
+  flex: none;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-soft);
 }
-
-.groupHighlight {
-  background: #90ee90;
-  color: #000;
-  padding: 1px 3px;
-  border-radius: 2px;
-  font-weight: 500;
-}
-
-.cheatSheetPanel {
-  background: var(--mantine-color-gray-0);
-  border: 1px solid var(--mantine-color-gray-3);
-  max-height: 500px;
-  overflow-y: auto;
-}
-
-:global([data-mantine-color-scheme="dark"]) .cheatSheetPanel {
-  background: var(--mantine-color-dark-8);
-  border: 1px solid var(--mantine-color-dark-4);
-}
-
-.patternLibraryItem {
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.patternLibraryItem:hover {
-  background: var(--mantine-color-gray-1);
-}
-
-:global([data-mantine-color-scheme="dark"]) .patternLibraryItem:hover {
-  background: var(--mantine-color-dark-6);
-}
-
-.debugStep {
-  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
-  font-size: 12px;
-  padding: 8px;
-  background: var(--mantine-color-gray-0);
-  border-left: 3px solid var(--mantine-color-blue-4);
-  margin: 4px 0;
-}
-
-:global([data-mantine-color-scheme="dark"]) .debugStep {
-  background: var(--mantine-color-dark-7);
-  border-left: 3px solid var(--mantine-color-blue-6);
-}
-
-.performanceMetrics {
-  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
-  font-size: 12px;
-}
-
-.regexDiagram {
-  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
-  background: var(--mantine-color-gray-0);
-  border: 1px solid var(--mantine-color-gray-3);
+.diagram {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
   padding: 16px;
-  border-radius: 4px;
-  overflow-x: auto;
+  background: var(--app);
 }
 
-:global([data-mantine-color-scheme="dark"]) .regexDiagram {
-  background: var(--mantine-color-dark-8);
-  border: 1px solid var(--mantine-color-dark-4);
+.pattern {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--app-soft);
+}
+.pattern strong {
+  font-size: 14px;
+  font-weight: 580;
+  color: #fff;
+}
+.pattern code {
+  padding: 0;
+  font-size: 12px;
+  color: var(--code-key);
+  background: none;
+  overflow-wrap: anywhere;
+}
+.cheats {
+  margin: 0;
+}
+.cheats > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--app-rule);
+}
+.cheats dt {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--code-key);
+}
+.cheats dd {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--mantine-color-dark-1);
+}
+
+/* The pattern read left to right, one piece to a line. */
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.parts li {
+  display: grid;
+  grid-template-columns: minmax(64px, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  padding: 5px 0;
+  font-size: 13.5px;
+  color: var(--mantine-color-dark-1);
+}
+.parts code {
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  text-align: center;
+  color: #fff;
+  background: var(--control);
+  box-shadow: var(--control-edge);
+  overflow-wrap: anywhere;
+}
+.parts li[data-type="group"] code {
+  color: var(--code-key);
+}
+.parts li[data-type="charclass"] code {
+  color: var(--code-string);
+}
+.parts li[data-type="escape"] code {
+  color: var(--code-number);
+}
+.parts li:is([data-type="quantifier"], [data-type="anchor"]) code {
+  color: var(--code-word);
 }

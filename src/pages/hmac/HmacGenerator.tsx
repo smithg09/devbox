@@ -1,149 +1,76 @@
-import { CopyButton } from "@/components/CopyButton";
-import {
-  Button,
-  Grid,
-  Group,
-  NativeSelect,
-  PasswordInput,
-  Stack,
-  Text,
-  Textarea,
-  Title,
-} from "@mantine/core";
-import { notifications } from "@mantine/notifications";
-import { useCallback, useMemo, useState } from "react";
+import { Digests } from "@/components/Digests";
+import { Workspace } from "@/components/Pane";
+import { fromBase64 } from "@/utils/http";
+import { Group, NativeSelect, PasswordInput } from "@mantine/core";
+import { useMemo, useState } from "react";
 
-type Algo = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
+type Kind = "text" | "hex" | "base64";
 
-async function computeHmac(
-  algorithm: Algo,
-  key: string,
-  message: string,
-  output: "hex" | "base64"
-) {
-  const enc = new TextEncoder();
-  const keyData = enc.encode(key);
-  const msgData = enc.encode(message);
-  const cryptoKey = await crypto.subtle.importKey(
-    "raw",
-    keyData,
-    { name: "HMAC", hash: { name: algorithm } },
-    false,
-    ["sign"]
-  );
-  const signature = await crypto.subtle.sign("HMAC", cryptoKey, msgData);
-  const bytes = new Uint8Array(signature);
-  if (output === "base64") {
-    const bin = Array.from(bytes)
-      .map(b => String.fromCharCode(b))
-      .join("");
-    return btoa(bin);
+/** The key's bytes, or null when it isn't valid in the chosen format. */
+function keyBytes(key: string, kind: Kind): Uint8Array | null {
+  if (kind === "text") return new TextEncoder().encode(key);
+  const compact = key.replace(/\s+/g, "");
+  if (kind === "hex") {
+    if (!/^([0-9a-f]{2})+$/i.test(compact)) return null;
+    return Uint8Array.from(compact.match(/../g)!, pair => parseInt(pair, 16));
   }
-  return Array.from(bytes)
-    .map(b => b.toString(16).padStart(2, "0"))
-    .join("");
+  try {
+    return fromBase64(compact.replace(/-/g, "+").replace(/_/g, "/"));
+  } catch {
+    return null;
+  }
 }
 
 export default function HmacGenerator() {
-  const [algorithm, setAlgorithm] = useState<Algo>("SHA-256");
-  const [key, setKey] = useState<string>("");
-  const [message, setMessage] = useState<string>("");
-  const [output, setOutput] = useState<"hex" | "base64">("hex");
-  const [result, setResult] = useState<string>("");
-  const [loading, setLoading] = useState(false);
+  const [key, setKey] = useState("");
+  const [kind, setKind] = useState<Kind>("text");
+  const bytes = useMemo(() => keyBytes(key, kind), [key, kind]);
+  const invalid = key !== "" && !bytes;
 
-  const run = useCallback(async () => {
-    if (!key) {
-      notifications.show({ title: "Key required", message: "Enter a secret key", color: "red" });
-      return;
-    }
-    setLoading(true);
-    try {
-      const sig = await computeHmac(algorithm, key, message, output);
-      setResult(sig);
-    } catch (e: any) {
-      notifications.show({ title: "Error", message: e?.message || String(e), color: "red" });
-    } finally {
-      setLoading(false);
-    }
-  }, [algorithm, key, message, output]);
-
-  const algoOptions = useMemo(
-    () => [
-      { value: "SHA-1", label: "HMAC-SHA1" },
-      { value: "SHA-256", label: "HMAC-SHA256" },
-      { value: "SHA-384", label: "HMAC-SHA384" },
-      { value: "SHA-512", label: "HMAC-SHA512" },
-    ],
-    []
+  const digests = useMemo(
+    () =>
+      ["SHA-256", "SHA-512", "SHA-384", "SHA-1"].map(hash => ({
+        name: `HMAC-${hash.replace("-", "")}`,
+        run: async (data: Uint8Array) => {
+          const algorithm = { name: "HMAC", hash };
+          const made = await crypto.subtle.importKey("raw", bytes!, algorithm, false, ["sign"]);
+          return new Uint8Array(await crypto.subtle.sign("HMAC", made, data));
+        },
+      })),
+    [bytes]
   );
 
   return (
-    <Stack className="overflow-padding" h="100%" gap="md" pt="xl">
-      <Title order={4}>HMAC Generator</Title>
-      <Grid align="end">
-        <Grid.Col span={3}>
-          <NativeSelect
-            label="Algorithm"
-            data={algoOptions}
-            value={algorithm}
-            onChange={v => setAlgorithm((v.currentTarget.value as Algo) || "SHA-256")}
-          />
-        </Grid.Col>
-        <Grid.Col span={7}>
-          <PasswordInput
-            label="Secret key"
-            placeholder="Enter key"
-            value={key}
-            onChange={e => setKey(e.currentTarget.value)}
-          />
-        </Grid.Col>
-        <Grid.Col span={2}>
-          <NativeSelect
-            label="Output"
-            data={[
-              { value: "hex", label: "Hex" },
-              { value: "base64", label: "Base64" },
-            ]}
-            value={output}
-            onChange={v => setOutput((v.currentTarget.value as any) || "hex")}
-          />
-        </Grid.Col>
-      </Grid>
-
-      <Grid>
-        <Grid.Col span={6}>
-          <Stack>
-            <Textarea
-              autosize
-              minRows={10}
-              value={message}
-              onChange={e => setMessage(e.currentTarget.value)}
-              placeholder="Type message to sign..."
-            />
-          </Stack>
-        </Grid.Col>
-        <Grid.Col span={6}>
-          <Stack gap={8}>
-            <Group justify="space-between">
-              <Text size="sm" c="dimmed">
-                Signature
-              </Text>
-              <CopyButton
-                value={result}
-                size="xs"
-                variant="subtle"
-                label="Copy"
-                fullWidth={false}
-              />
-            </Group>
-            <Textarea autosize minRows={8} readOnly value={result} />
-          </Stack>
-        </Grid.Col>
-      </Grid>
-      <Button loading={loading} onClick={run} variant="light">
-        Generate
-      </Button>
-    </Stack>
+    <Workspace>
+      <Group align="flex-start" wrap="nowrap" gap={8}>
+        <PasswordInput
+          flex={1}
+          aria-label="Secret key"
+          placeholder="Secret key"
+          autoComplete="off"
+          value={key}
+          error={invalid && `This key isn't valid ${kind === "hex" ? "hex" : "Base64"}.`}
+          onChange={e => setKey(e.currentTarget.value)}
+        />
+        <NativeSelect
+          aria-label="Key format"
+          w={150}
+          value={kind}
+          onChange={e => setKind(e.currentTarget.value as Kind)}
+          data={[
+            { value: "text", label: "Key is text" },
+            { value: "hex", label: "Key is hex" },
+            { value: "base64", label: "Key is Base64" },
+          ]}
+        />
+      </Group>
+      <Digests
+        noun="Signature"
+        plural="Signatures"
+        digests={digests}
+        blocked={bytes?.length ? undefined : "Enter a secret key first"}
+        compareLabel="Expected signature"
+      />
+    </Workspace>
   );
 }

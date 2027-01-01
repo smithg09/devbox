@@ -1,112 +1,48 @@
-import { Box, Checkbox, Group, Input, Stack, Text } from "@mantine/core";
-import { MD5, SHA1, SHA224, SHA256, SHA512 } from "crypto-js";
-import { useCallback, useMemo, useState } from "react";
+import { Digest, Digests } from "@/components/Digests";
+import { Workspace } from "@/components/Pane";
+import { fromBase64 } from "@/utils/http";
+import { receive } from "@/utils/handoff";
+import { algo, enc, lib } from "crypto-js";
+import { useState } from "react";
 
-import { CopyButton } from "@/components/CopyButton";
-import { MonacoEditor } from "@/components/Monaco/Editor";
+const browser =
+  (name: string): Digest =>
+  async data =>
+    new Uint8Array(await crypto.subtle.digest(name, data));
 
-const DEFAULT_HASHES = {
-  md5: "",
-  sha1: "",
-  sha256: "",
-  sha512: "",
-  sha224: "",
-};
-
-export default function HashText() {
-  const [input, setInput] = useState("");
-  const [hashOutput, setHashOutput] = useState(DEFAULT_HASHES);
-  const [upper, setUpper] = useState(true);
-
-  const HASH_ALGOS = useMemo(
-    () => [
-      { key: "md5", label: "MD5", fn: (v: string) => MD5(v).toString() },
-      { key: "sha1", label: "SHA1", fn: (v: string) => SHA1(v).toString() },
-      { key: "sha224", label: "SHA224", fn: (v: string) => SHA224(v).toString() },
-      { key: "sha256", label: "SHA256", fn: (v: string) => SHA256(v).toString() },
-      { key: "sha512", label: "SHA512", fn: (v: string) => SHA512(v).toString() },
-    ],
-    []
-  );
-
-  const updateInputValue = async (value: string | undefined = "") => {
-    setInput(value);
-    if (!value) {
-      setHashOutput({ ...DEFAULT_HASHES });
-      return;
+/** For the two the browser doesn't have. Works in pieces, so a big file doesn't freeze the app. */
+const own =
+  (kind: typeof algo.MD5): Digest =>
+  async data => {
+    const hasher = (kind as any).create();
+    const PIECE = 2 * 1024 * 1024;
+    for (let i = 0; i < data.length; i += PIECE) {
+      hasher.update(lib.WordArray.create(data.slice(i, i + PIECE) as any));
+      if (i + PIECE < data.length) await new Promise(resolve => setTimeout(resolve));
     }
-    generateHashOutput(value);
+    return fromBase64(hasher.finalize().toString(enc.Base64));
   };
 
-  const generateHashOutput = useCallback(
-    (val: string) => {
-      const next: any = {};
-      HASH_ALGOS.forEach(a => {
-        let h = a.fn(val);
-        h = upper ? h.toUpperCase() : h.toLowerCase();
-        next[a.key] = h;
-      });
-      setHashOutput(next);
-    },
-    [HASH_ALGOS, upper]
-  );
+const DIGESTS = [
+  { name: "SHA-256", run: browser("SHA-256") },
+  { name: "SHA-512", run: browser("SHA-512") },
+  { name: "SHA-384", run: browser("SHA-384") },
+  { name: "SHA-224", run: own(algo.SHA224) },
+  { name: "SHA-1", note: "Not safe for signatures", run: browser("SHA-1") },
+  { name: "MD5", note: "Not safe for signatures", run: own(algo.MD5) },
+];
 
+export default function Hash() {
+  const [start] = useState(() => receive("/hash"));
   return (
-    <Stack h="100%" className="overflow-padding overflow-auto">
-      <Box flex={1} style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}>
-        <MonacoEditor
-          defaultValue="// Add your text here..."
-          value={input}
-          setValue={updateInputValue}
-          height="100%"
-          width="100%"
-          language="text"
-          extraOptions={{ wordWrap: "on", automaticLayout: true }}
-        />
-      </Box>
-      <Stack gap="xs" pr="sm">
-        <Group gap={6} wrap="nowrap" justify="space-between" align="center">
-          <Checkbox
-            size="xs"
-            label="Uppercase"
-            checked={upper}
-            onChange={e => {
-              setUpper(e.target.checked);
-            }}
-          />
-          <CopyButton
-            size="xs"
-            variant="light"
-            label="Copy All"
-            value={HASH_ALGOS.map(
-              a => `${a.label}: ${hashOutput[a.key as keyof typeof hashOutput]}`
-            ).join("\n")}
-          />
-        </Group>
-        <Stack gap={4}>
-          {HASH_ALGOS.map(a => (
-            <Group key={a.key} gap={4} wrap="nowrap">
-              <Text w={70} size="xs" c="dimmed">
-                {a.label}
-              </Text>
-              <Input size="xs" value={(hashOutput as any)[a.key]} readOnly w="100%"></Input>
-              <CopyButton
-                styles={{
-                  label: {
-                    jus: "flex-start",
-                  },
-                }}
-                fullWidth={false}
-                w={120}
-                size="xs"
-                variant="light"
-                value={(hashOutput as any)[a.key]}
-                label={a.label}
-              />
-            </Group>
-          ))}
-        </Stack>
-      </Stack>
-    </Stack>
+    <Workspace>
+      <Digests
+        noun="Hash"
+        plural="Hashes"
+        digests={DIGESTS}
+        start={start}
+        compareLabel="Expected hash"
+      />
+    </Workspace>
   );
 }

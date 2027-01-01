@@ -1,69 +1,41 @@
-import { Box, Text, useMantineTheme } from "@mantine/core";
 import cx from "clsx";
+import { useLocation } from "react-router-dom";
 
+import classes from "./styles.module.css";
 import { SidebarTool } from "./types";
 
-import { cloneElement, ReactElement } from "react";
-import { useLocation } from "react-router-dom";
-import { SIDEBAR_CONSTANTS } from "./constants";
-import classes from "./styles.module.css";
-
 type ToolProps = {
-  tool: SidebarTool;
+  tool: Pick<SidebarTool, "id" | "to" | "icon" | "text" | "description">;
   handleNavigation: (to: string) => void;
-  showDescription: boolean;
-  isModule?: boolean;
+  showDescription?: boolean;
+  collapsed?: boolean;
 };
 
-const Tool = ({ tool, showDescription, handleNavigation, isModule }: ToolProps) => {
+const Tool = ({ tool, showDescription, handleNavigation, collapsed }: ToolProps) => {
   const location = useLocation();
-  const theme = useMantineTheme();
+  const active = location.pathname === tool.to;
 
   return (
-    <Box
-      key={tool.id}
-      className={cx(classes.navigationItem, {
-        [classes.selectedNavigationItem]: location.pathname === tool.to,
-      })}
-      mt={SIDEBAR_CONSTANTS.SPACING.ITEM_MARGIN_TOP}
+    <button
+      type="button"
+      className={cx(classes.item, { [classes.collapsedItem]: collapsed })}
       onClick={() => handleNavigation(tool.to)}
-      title={tool.description}
+      title={collapsed ? undefined : tool.description}
+      aria-label={collapsed ? tool.text : undefined}
+      aria-current={active ? "page" : undefined}
     >
-      <Box className={classes.itemContent} w="100%">
-        {cloneElement(tool.icon as ReactElement, {
-          size: isModule ? SIDEBAR_CONSTANTS.ICON_SIZE.SMALL : SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM,
-          background: theme.colors?.blue[5],
-          flex: 1,
-          style: {
-            minWidth: isModule
-              ? SIDEBAR_CONSTANTS.ICON_SIZE.SMALL
-              : SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM,
-          },
-        })}
-        <Box w="80%">
-          <Text size="xs" fw={location.pathname === tool.to ? "600" : "400"}>
-            {tool.text}
-          </Text>
+      <span className={classes.tile} aria-hidden>
+        {tool.icon}
+      </span>
+      {!collapsed && (
+        <span className={classes.itemText}>
+          <span className={classes.itemName}>{tool.text}</span>
           {showDescription && tool.description && (
-            <Text
-              size="11px"
-              c="dimmed"
-              mt={2}
-              w="100%"
-              styles={{
-                root: {
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                },
-              }}
-            >
-              {tool.description}
-            </Text>
+            <span className={classes.itemDescription}>{tool.description}</span>
           )}
-        </Box>
-      </Box>
-    </Box>
+        </span>
+      )}
+    </button>
   );
 };
 

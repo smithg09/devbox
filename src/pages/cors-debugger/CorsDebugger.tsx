@@ -1,21 +1,8 @@
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Code,
-  CopyButton,
-  Divider,
-  Group,
-  Paper,
-  ScrollArea,
-  Stack,
-  Text,
-  Textarea,
-  Title,
-} from "@mantine/core";
+import { Empty, Pane, PaneText, Split, Status, Workspace } from "@/components/Pane";
+import { CopyButton } from "@/components/CopyButton";
+import { Button, Code, Group, Text } from "@mantine/core";
 import { useState } from "react";
-import { BsCheck, BsCopy, BsExclamationTriangle, BsShieldX } from "react-icons/bs";
+import { BsShieldX } from "react-icons/bs";
 
 interface CorsIssue {
   severity: "error" | "warning";
@@ -65,7 +52,7 @@ function analyzeCors(requestRaw: string, responseRaw: string): CorsResult {
     issues.push({
       severity: "error",
       explanation:
-        "The response is missing the Access-Control-Allow-Origin header. This is the most common CORS error — without it, browsers will block the response entirely.",
+        "The response is missing the Access-Control-Allow-Origin header. Without it, browsers block the page from reading the response.",
       fix: `Access-Control-Allow-Origin: ${origin || "*"}`,
     });
     requiredHeaders.push(`Access-Control-Allow-Origin: ${origin || "*"}`);
@@ -152,127 +139,90 @@ export default function CorsDebugger() {
   const fixCode = result?.requiredHeaders.join("\n") ?? "";
 
   return (
-    <ScrollArea h="100%" className="overflow-padding">
-      <Stack gap="md" maw={900}>
-        <Group gap="xs">
-          <BsShieldX size={18} />
-          <Title order={4}>CORS Debugger</Title>
-        </Group>
-        <Text size="sm" c="dimmed">
-          Paste your request and response headers to get a plain-English explanation of why CORS is
-          failing and the exact headers needed to fix it.
-        </Text>
-
-        <Group align="start" grow wrap="nowrap" gap="md">
-          <Stack gap={4}>
-            <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-              Request Headers
-            </Text>
-            <Textarea
+    <Workspace>
+      <Split>
+        <Split rows="minmax(0, 1fr) minmax(0, 1fr)">
+          <Pane label="Request headers">
+            <PaneText
+              aria-label="Request headers"
               value={requestHeaders}
               onChange={e => setRequestHeaders(e.currentTarget.value)}
-              placeholder="Origin: https://app.example.com&#10;Access-Control-Request-Method: POST"
-              minRows={8}
-              autosize
-              styles={{ input: { fontFamily: "monospace", fontSize: 12 } }}
+              placeholder={"Origin: https://app.example.com\nAccess-Control-Request-Method: POST"}
             />
-          </Stack>
-          <Stack gap={4}>
-            <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-              Response Headers
-            </Text>
-            <Textarea
+          </Pane>
+          <Pane label="Response headers">
+            <PaneText
+              aria-label="Response headers"
               value={responseHeaders}
               onChange={e => setResponseHeaders(e.currentTarget.value)}
-              placeholder="Access-Control-Allow-Origin: *&#10;Content-Type: application/json"
-              minRows={8}
-              autosize
-              styles={{ input: { fontFamily: "monospace", fontSize: 12 } }}
+              placeholder={"Access-Control-Allow-Origin: *\nContent-Type: application/json"}
             />
-          </Stack>
-        </Group>
-
-        <Button onClick={analyze} variant="filled" size="sm" w="fit-content">
-          Analyze CORS
-        </Button>
-
-        {result && (
-          <Stack gap="md">
-            <Divider />
-            <Group gap="xs">
-              <Badge color={result.status === "pass" ? "green" : "red"} size="lg">
-                {result.status === "pass" ? "✓ CORS OK" : "✗ CORS Blocked"}
-              </Badge>
-              {result.isPreflightRequired && (
-                <Badge color="yellow" variant="outline" size="sm">
-                  Preflight (OPTIONS) required
-                </Badge>
+          </Pane>
+        </Split>
+        <Pane
+          label={
+            <>
+              Result
+              {result && (
+                <Status tone={result.status === "pass" ? "on" : "error"}>
+                  {result.status === "pass" ? "Allowed" : "Blocked by CORS"}
+                </Status>
               )}
-            </Group>
-
-            {result.status === "pass" && (
-              <Alert color="green" title="No CORS issues detected">
-                The headers look correct. If you&apos;re still seeing CORS errors, double-check that
-                the actual request method and origin exactly match what the server allows.
-              </Alert>
-            )}
-
-            {result.issues.map((issue, i) => (
-              <Paper key={i} withBorder p="md" radius="md">
-                <Stack gap="xs">
-                  <Group gap="xs">
-                    <BsExclamationTriangle
-                      size={14}
-                      color={
-                        issue.severity === "error"
-                          ? "var(--mantine-color-red-5)"
-                          : "var(--mantine-color-yellow-5)"
-                      }
-                    />
-                    <Text size="sm" fw={600} c={issue.severity === "error" ? "red" : "yellow"}>
-                      {issue.severity === "error" ? "Error" : "Warning"}
-                    </Text>
-                  </Group>
-                  <Text size="sm">{issue.explanation}</Text>
-                  <Box>
-                    <Text size="xs" c="dimmed" mb={4}>
-                      Add to response:
-                    </Text>
-                    <Code block style={{ fontSize: 12 }}>
-                      {issue.fix}
-                    </Code>
-                  </Box>
-                </Stack>
-              </Paper>
-            ))}
-
-            {result.requiredHeaders.length > 0 && (
-              <Paper withBorder p="md" radius="md">
-                <Group justify="space-between" mb="xs">
-                  <Text size="sm" fw={600}>
-                    All required response headers
-                  </Text>
-                  <CopyButton value={fixCode}>
-                    {({ copied, copy }) => (
-                      <Button
-                        size="xs"
-                        variant="subtle"
-                        leftSection={copied ? <BsCheck size={12} /> : <BsCopy size={12} />}
-                        onClick={copy}
-                      >
-                        {copied ? "Copied" : "Copy all"}
-                      </Button>
-                    )}
-                  </CopyButton>
-                </Group>
-                <Code block style={{ fontSize: 12 }}>
-                  {fixCode}
-                </Code>
-              </Paper>
-            )}
-          </Stack>
-        )}
-      </Stack>
-    </ScrollArea>
+            </>
+          }
+          action={
+            <Button size="xs" onClick={analyze}>
+              Check headers
+            </Button>
+          }
+          padded
+        >
+          {!result && (
+            <Empty icon={<BsShieldX />}>
+              Paste the headers from both sides, then check them. You get the reason the browser
+              blocks the request and the headers that fix it.
+            </Empty>
+          )}
+          {result?.isPreflightRequired && (
+            <Text size="sm" c="dimmed">
+              The browser sends an OPTIONS request first, so the server has to answer that too.
+            </Text>
+          )}
+          {result?.status === "pass" && (
+            <Text size="sm">
+              These headers look correct. If the browser still blocks the request, check that the
+              method and origin match exactly what the server allows.
+            </Text>
+          )}
+          {result?.issues.map((issue, i) => (
+            <div key={i}>
+              <Text size="sm" fw={620} c={issue.severity === "error" ? "red.3" : "yellow.3"} mb={4}>
+                {issue.severity === "error" ? "Error" : "Warning"}
+              </Text>
+              <Text size="sm" mb={10}>
+                {issue.explanation}
+              </Text>
+              <Code block>{issue.fix}</Code>
+            </div>
+          ))}
+          {result && result.requiredHeaders.length > 0 && (
+            <div>
+              <Group justify="space-between" mb={8}>
+                <Text size="sm" fw={620}>
+                  Add these to the response
+                </Text>
+                <CopyButton
+                  value={fixCode}
+                  variant="light"
+                  fullWidth={false}
+                  label="Copy headers"
+                />
+              </Group>
+              <Code block>{fixCode}</Code>
+            </div>
+          )}
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

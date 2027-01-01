@@ -1,21 +1,19 @@
+import {
+  Empty,
+  LIST_COLUMNS,
+  Pane,
+  PaneText,
+  PickList,
+  PickRow,
+  Split,
+  Status,
+  textFacts,
+  Workspace,
+} from "@/components/Pane";
 import { MonacoEditor } from "@/components/Monaco/Editor";
 import { isTauri } from "@/utils/isTauri";
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Code,
-  Group,
-  NumberInput,
-  Paper,
-  ScrollArea,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Button, Code, Group, NumberInput, Text } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
-import { BsTrash, BsWifi, BsWifiOff } from "react-icons/bs";
 import { TbWebhook } from "react-icons/tb";
 
 interface WebhookRequest {
@@ -82,182 +80,119 @@ export default function WebhookInspector() {
 
   if (!isTauri()) {
     return (
-      <Stack className="overflow-padding" gap="md" maw={600}>
-        <Group gap="xs">
-          <TbWebhook size={18} />
-          <Title order={4}>Webhook Inspector</Title>
-        </Group>
-        <Alert color="blue" title="Desktop app required">
-          Webhook Inspector starts a real local HTTP listener on your machine. This feature requires
-          the Devbox desktop app (Tauri). Download it from the releases page to use this tool.
-        </Alert>
-        <Text size="sm" c="dimmed">
-          Once running on desktop, you can point any webhook sender to{" "}
-          <Code>http://localhost:&lt;port&gt;</Code> and watch payloads arrive in real time — no
-          ngrok, no internet tunnel needed.
-        </Text>
-      </Stack>
+      <Empty icon={<TbWebhook />}>
+        Webhook Inspector opens a port on your computer, so it needs the desktop app. Download it
+        from the sidebar.
+      </Empty>
     );
   }
 
   return (
-    <Stack className="overflow-padding" h="100%" gap="sm">
-      <Group gap="xs">
-        <TbWebhook size={18} />
-        <Title order={4}>Webhook Inspector</Title>
-        <Badge color={running ? "green" : "gray"} size="sm">
-          {running ? "listening" : "stopped"}
-        </Badge>
-      </Group>
-
-      <Group gap="xs">
+    <Workspace>
+      <Group gap={12}>
         <NumberInput
-          label="Port"
+          aria-label="Port"
+          prefix="Port "
           value={port}
           onChange={v => setPort(Number(v))}
           min={1024}
           max={65535}
-          w={120}
-          size="sm"
+          w={130}
           disabled={running}
         />
         {running ? (
-          <Button
-            size="sm"
-            color="red"
-            variant="light"
-            mt={20}
-            leftSection={<BsWifiOff size={14} />}
-            onClick={stopServer}
-          >
-            Stop
+          <Button variant="danger" onClick={stopServer}>
+            Stop listening
           </Button>
         ) : (
-          <Button
-            size="sm"
-            variant="filled"
-            mt={20}
-            leftSection={<BsWifi size={14} />}
-            onClick={startServer}
-          >
-            Start
-          </Button>
+          <Button onClick={startServer}>Start listening</Button>
         )}
         {running && (
-          <Text size="xs" c="dimmed" mt={22}>
-            Listening at <Code>http://localhost:{port}</Code> — send any HTTP request to log it
-            here.
+          <Text size="sm" c="dimmed">
+            Send requests to <Code>http://localhost:{port}</Code>
+          </Text>
+        )}
+        {errorMsg && (
+          <Text size="sm" c="red.3" role="alert">
+            {errorMsg}
           </Text>
         )}
       </Group>
-      {errorMsg && (
-        <Text size="xs" c="red">
-          {errorMsg}
-        </Text>
-      )}
-
-      <Group align="start" h="100%" gap="sm" wrap="nowrap" style={{ flex: 1, overflow: "hidden" }}>
-        <Stack gap={4} w={280} h="100%">
-          <Group justify="space-between">
-            <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-              Requests ({requests.length})
-            </Text>
+      <Split columns={LIST_COLUMNS}>
+        <Pane
+          label={
+            <>
+              Requests
+              <Status tone={running ? "on" : "off"}>{running ? "Listening" : "Stopped"}</Status>
+            </>
+          }
+          action={
             <Button
               size="xs"
               variant="subtle"
               color="red"
-              leftSection={<BsTrash size={10} />}
+              disabled={!requests.length}
               onClick={() => {
                 setRequests([]);
                 setSelected(null);
               }}
             >
-              Clear
+              Clear requests
             </Button>
-          </Group>
-          <ScrollArea h="100%" style={{ flex: 1 }}>
-            <Stack gap={4}>
-              {requests.length === 0 ? (
-                <Text size="xs" c="dimmed" ta="center" mt="xl">
-                  No requests yet
-                </Text>
-              ) : (
-                requests.map(r => (
-                  <Paper
-                    key={r.id}
-                    p="xs"
-                    radius="sm"
-                    withBorder
-                    style={{
-                      cursor: "pointer",
-                      borderColor:
-                        selected?.id === r.id ? "var(--mantine-color-blue-5)" : undefined,
-                    }}
-                    onClick={() => setSelected(r)}
-                  >
-                    <Group gap="xs" wrap="nowrap">
-                      <Badge size="xs" color="blue" variant="filled">
-                        {r.method}
-                      </Badge>
-                      <Text size="xs" truncate style={{ flex: 1 }}>
-                        {r.path}
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {r.timestamp}
-                      </Text>
-                    </Group>
-                  </Paper>
-                ))
-              )}
-            </Stack>
-          </ScrollArea>
-        </Stack>
-
-        <Box style={{ flex: 1, height: "100%" }}>
-          {selected ? (
-            <Stack h="100%" gap="sm">
-              <Group gap="xs">
-                <Badge color="blue">{selected.method}</Badge>
-                <Code>{selected.path}</Code>
-                <Text size="xs" c="dimmed">
-                  {selected.timestamp}
-                </Text>
-              </Group>
-              <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                Headers
-              </Text>
-              <Code block style={{ fontSize: 11 }}>
-                {Object.entries(selected.headers)
+          }
+          footer={`${requests.length} received`}
+        >
+          {requests.length === 0 ? (
+            <Empty>
+              {running ? "Waiting for the first request." : "Start listening to log requests."}
+            </Empty>
+          ) : (
+            <PickList>
+              {requests.map(r => (
+                <PickRow key={r.id} selected={selected?.id === r.id} onClick={() => setSelected(r)}>
+                  <Text size="sm" truncate>
+                    <Text span inherit fw={640} c="green.3">
+                      {r.method}
+                    </Text>{" "}
+                    {r.path}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {r.timestamp}
+                  </Text>
+                </PickRow>
+              ))}
+            </PickList>
+          )}
+        </Pane>
+        {selected ? (
+          <Split rows="minmax(0, 2fr) minmax(0, 3fr)">
+            <Pane label="Headers" footer={`${selected.method} ${selected.path}`}>
+              <PaneText
+                aria-label="Headers"
+                readOnly
+                value={Object.entries(selected.headers)
                   .map(([k, v]) => `${k}: ${v}`)
                   .join("\n")}
-              </Code>
-              <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                Body
-              </Text>
-              <Box style={{ flex: 1 }}>
-                <MonacoEditor
-                  language="json"
-                  width="100%"
-                  height="100%"
-                  value={(() => {
-                    try {
-                      return JSON.stringify(JSON.parse(selected.body), null, 2);
-                    } catch {
-                      return selected.body;
-                    }
-                  })()}
-                  setValue={() => {}}
-                  options={{ readOnly: true }}
-                />
-              </Box>
-            </Stack>
-          ) : (
-            <Text size="sm" c="dimmed" ta="center" mt="xl">
-              Select a request to inspect it
-            </Text>
-          )}
-        </Box>
-      </Group>
-    </Stack>
+              />
+            </Pane>
+            <Pane label="Body" footer={textFacts(selected.body)}>
+              <MonacoEditor
+                language="json"
+                value={(() => {
+                  try {
+                    return JSON.stringify(JSON.parse(selected.body), null, 2);
+                  } catch {
+                    return selected.body;
+                  }
+                })()}
+                extraOptions={{ readOnly: true }}
+              />
+            </Pane>
+          </Split>
+        ) : (
+          <Empty icon={<TbWebhook />}>Choose a request to read its headers and body.</Empty>
+        )}
+      </Split>
+    </Workspace>
   );
 }

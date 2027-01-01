@@ -1,75 +1,133 @@
-import { Tabs, Text } from "@mantine/core";
+import { KeyValueRows } from "@/components/KeyValueRows";
+import { Pane } from "@/components/Pane";
+import {
+  NativeSelect,
+  PasswordInput,
+  SegmentedControl,
+  Stack,
+  Text,
+  TextInput,
+} from "@mantine/core";
 import { useState } from "react";
-import { RequestTab } from "../types/rest";
+import classes from "../rest.module.css";
+import { Auth, RequestTab } from "../types/rest";
+import { active, urlWith } from "../utils/request";
 import BodyEditor from "./BodyEditor";
-import ParamsHeadersEditor from "./ParamsHeadersEditor";
 
-type Props = {
-  tab: RequestTab;
-  set: (patch: Partial<RequestTab>) => void;
-};
+type Props = { tab: RequestTab; set: (patch: Partial<RequestTab>) => void };
+type Section = "params" | "headers" | "auth" | "body";
 
-const tabs = [
-  { id: "params", label: "Params" },
-  { id: "headers", label: "Headers" },
-  { id: "body", label: "Body" },
-];
+const named = (label: string, count: number) => (count ? `${label} ${count}` : label);
 
 export default function RequestEditor({ tab, set }: Props) {
-  //   const [curlText, setCurlText] = useState("");
-  const [activeId, setActiveId] = useState<string>(tabs[0].id);
+  const [section, setSection] = useState<Section>(tab.body.mode === "none" ? "params" : "body");
 
   return (
-    <>
-      <Tabs radius="sm" value={activeId} onChange={v => v && setActiveId(v)} variant="default">
-        <Tabs.List>
-          {tabs.map(t => (
-            <Tabs.Tab
-              key={t.id}
-              value={t.id}
-              leftSection={<Text size="xs">{t.label}</Text>}
-            ></Tabs.Tab>
-          ))}
-        </Tabs.List>
-      </Tabs>
-      {activeId === "params" && (
-        <ParamsHeadersEditor
-          title="Query Params"
-          rows={tab.params}
-          onChange={rows => set({ params: rows })}
+    <Pane
+      label={
+        <SegmentedControl
+          size="xs"
+          value={section}
+          onChange={v => setSection(v as Section)}
+          data={[
+            { value: "params", label: named("Params", active(tab.params).length) },
+            { value: "headers", label: named("Headers", active(tab.headers).length) },
+            { value: "auth", label: "Auth" },
+            { value: "body", label: "Body" },
+          ]}
         />
+      }
+    >
+      {section === "body" && (
+        <BodyEditor method={tab.method} body={tab.body} onChange={body => set({ body })} />
       )}
-      {activeId === "headers" && (
-        <ParamsHeadersEditor
-          title="Headers"
-          rows={tab.headers}
-          onChange={rows => set({ headers: rows })}
-        />
+      {section === "params" && (
+        <div className={classes.padded}>
+          <KeyValueRows
+            grow
+            rows={tab.params}
+            onChange={params => set({ params, url: urlWith(tab.url, params) })}
+          />
+        </div>
       )}
-      {activeId === "body" && <BodyEditor body={tab.body} onChange={body => set({ body })} />}
+      {section === "headers" && (
+        <div className={classes.padded}>
+          <KeyValueRows grow rows={tab.headers} onChange={headers => set({ headers })} />
+        </div>
+      )}
+      {section === "auth" && <AuthEditor auth={tab.auth} onChange={auth => set({ auth })} />}
+    </Pane>
+  );
+}
 
-      {/* <Group>
-        <TextInput
-          placeholder="Paste curl here and press Enter"
-          value={curlText}
-          onChange={e => setCurlText(e.currentTarget.value)}
-          onKeyDown={e => {
-            if (e.key === "Enter" && curlText.trim()) {
-              const parsed = parseCurl(curlText.trim());
-              if (parsed) {
-                set({
-                  method: parsed.method,
-                  url: parsed.url,
-                  headers: parsed.headers,
-                  body: parsed.body,
-                });
-                setCurlText("");
-              }
-            }
-          }}
-          style={{ flex: 1 }}
+function AuthEditor({ auth, onChange }: { auth: Auth; onChange: (auth: Auth) => void }) {
+  const set = (patch: Partial<Auth>) => onChange({ ...auth, ...patch });
+  return (
+    <Stack className={classes.padded} gap={14}>
+      <NativeSelect
+        label="Type"
+        value={auth.mode}
+        onChange={e => set({ mode: e.currentTarget.value as Auth["mode"] })}
+        data={[
+          { value: "none", label: "None" },
+          { value: "bearer", label: "Bearer token" },
+          { value: "basic", label: "Username and password" },
+          { value: "key", label: "API key" },
+        ]}
+      />
+      {auth.mode === "bearer" && (
+        <PasswordInput
+          label="Token"
+          autoComplete="off"
+          value={auth.token}
+          onChange={e => set({ token: e.currentTarget.value })}
         />
-      </Group> */}
-    </>
+      )}
+      {auth.mode === "basic" && (
+        <>
+          <TextInput
+            label="Username"
+            autoComplete="off"
+            value={auth.username}
+            onChange={e => set({ username: e.currentTarget.value })}
+          />
+          <PasswordInput
+            label="Password"
+            autoComplete="off"
+            value={auth.password}
+            onChange={e => set({ password: e.currentTarget.value })}
+          />
+        </>
+      )}
+      {auth.mode === "key" && (
+        <>
+          <NativeSelect
+            label="Send it in"
+            value={auth.keyIn}
+            onChange={e => set({ keyIn: e.currentTarget.value as Auth["keyIn"] })}
+            data={[
+              { value: "header", label: "A header" },
+              { value: "query", label: "The query" },
+            ]}
+          />
+          <TextInput
+            label="Name"
+            value={auth.keyName}
+            onChange={e => set({ keyName: e.currentTarget.value })}
+          />
+          <PasswordInput
+            label="Key"
+            autoComplete="off"
+            value={auth.keyValue}
+            onChange={e => set({ keyValue: e.currentTarget.value })}
+          />
+        </>
+      )}
+      {auth.mode !== "none" && (
+        <Text size="sm" c="dimmed">
+          DevBox forgets this when you close it. Copying the request as curl includes it.
+        </Text>
+      )}
+    </Stack>
   );
 }

@@ -1,119 +1,52 @@
-/* Custom GraphiQL Styles for DevBox */
+/* GraphiQL in the app's colours. It always runs dark, whatever the system theme is. */
+.graphiql-container,
+body.graphiql-dark [data-radix-popper-content-wrapper],
+body.graphiql-dark .graphiql-dialog {
+  --color-primary: 231, 72%, 76% !important;
+  --color-secondary: 231, 72%, 76% !important;
+  --color-tertiary: 153, 52%, 70% !important;
+  --color-info: 205, 100%, 78% !important;
+  --color-success: 153, 52%, 70% !important;
+  --color-warning: 38, 80%, 68% !important;
+  --color-error: 11, 100%, 79% !important;
+  --color-neutral: 0, 0%, 86% !important;
+  --color-base: 0, 0%, 14% !important;
+  --font-family: var(--sans) !important;
+  --font-family-mono: var(--mono) !important;
+  --font-size-body: 14px !important;
+}
 
 .graphiql-container {
-  --color-primary: var(--mantine-primary-color-filled) !important;
+  height: 100%;
+  background: var(--app) !important;
 }
 
-.graphiql-container,
-.graphiql {
-  font-family:
-    "Geist",
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Roboto",
-    "Oxygen",
-    "Ubuntu",
-    "Cantarell",
-    "Fira Sans",
-    "Droid Sans",
-    "Helvetica Neue",
-    sans-serif;
-}
-
+/* Theme and shortcut settings belong to the app. */
 button[data-value="short-keys"],
 button[data-value="settings"] {
   display: none !important;
 }
 
-.graphiql-container {
-  background: var(--mantine-color-dark-7) !important;
-}
-
-.graphiql-editor,
-.graphiql-container .graphiql-editors,
-.graphiql-tab.graphiql-tab-active,
-.graphiql-response {
-  background: #1a1a19 !important;
-}
-
-.graphiql-response {
-  border-radius: var(--mantine-radius-md);
-  z-index: 1;
-  overflow: hidden;
-}
-
-.monaco-editor {
-  overflow: hidden !important;
-}
-
-.graphiql-container .graphiql-editors {
-  border-radius: 0 var(--mantine-radius-md) var(--mantine-radius-md) var(--mantine-radius-md);
-}
-
 .graphiql-container .graphiql-sessions {
-  border-radius: var(--mantine-radius-md);
-  background-color: var(--mantine-color-dark-6) !important;
+  margin: 0 !important;
+  border-radius: 0;
+  background: var(--app) !important;
+}
+.graphiql-container .graphiql-editors,
+.graphiql-container .graphiql-response,
+.graphiql-container .graphiql-editor {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--app-field) !important;
+}
+.graphiql-container .graphiql-tab.graphiql-tab-active {
+  background: var(--app-field) !important;
 }
 
-.graphiql-sessions {
-  margin-top: 0 !important;
+.graphiql-container button.graphiql-execute-button {
+  background: var(--key-face) !important;
+  box-shadow: var(--key-edge);
 }
-
-button.graphiql-execute-button {
-  background: var(--mantine-primary-color-filled) !important;
-}
-button.graphiql-execute-button:hover {
-  background: var(--mantine-primary-color-filled-hover) !important;
-}
-
-/* Fix Monaco editor background in GraphiQL to match app theme */
-.graphiql-container .monaco-editor,
-.graphiql-container .monaco-editor .margin,
-.graphiql-container .monaco-editor .monaco-editor-background,
-.graphiql-container .monaco-editor-hover,
-.graphiql-container .monaco-editor .inputarea.ime-input,
-.graphiql-container .monaco-editor .overflow-guard {
-  background-color: #1a1a19 !important;
-}
-
-.graphiql-container .monaco-editor .view-lines .view-line {
-  background-color: transparent !important;
-}
-
-.graphiql-container .monaco-editor .current-line,
-.graphiql-container .monaco-editor .current-line-exact {
-  background-color: rgba(255, 255, 255, 0.04) !important;
-}
-
-.graphiql-container .monaco-editor .selected-text {
-  background-color: rgba(173, 214, 255, 0.15) !important;
-}
-
-.graphiql-container .monaco-editor .line-numbers,
-.graphiql-container .monaco-editor .line-numbers.active-line-number {
-  color: #858585 !important;
-}
-
-/* Force consistent Monaco theme in GraphiQL */
-.graphiql-container .monaco-editor.vs-dark,
-.graphiql-container .monaco-editor.clouds-midnight {
-  background-color: #1a1a19 !important;
-}
-
-.graphiql-container .monaco-editor .view-line span {
-  background-color: transparent !important;
-}
-
-/* Ensure scrollbars match theme */
-.graphiql-container .monaco-editor .monaco-scrollable-element > .scrollbar {
-  background-color: transparent !important;
-}
-
-.graphiql-container .monaco-editor .monaco-scrollable-element .slider {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-.graphiql-container .monaco-editor .monaco-scrollable-element .slider:hover {
-  background-color: rgba(255, 255, 255, 0.2) !important;
+.graphiql-container button.graphiql-execute-button:hover {
+  filter: brightness(1.08);
 }

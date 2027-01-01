@@ -1,150 +1,109 @@
 import { CopyButton } from "@/components/CopyButton";
-import { Alert, Badge, Box, Button, Grid, Group, Stack, Text, Textarea } from "@mantine/core";
-import { BsArrowLeft, BsShieldExclamation } from "react-icons/bs";
+import { Empty, LIST_COLUMNS, Pane, PaneText, Split } from "@/components/Pane";
+import { saveDataToFile } from "@/utils/functions";
+import { Button } from "@mantine/core";
+import { useState } from "react";
+import classes from "../ssh.module.css";
 import { GeneratedKeyPair } from "../types/ssh";
+import { randomArt } from "../utils/openssh";
 
-interface KeyDisplayProps {
-  keys: GeneratedKeyPair;
-  handleBack: () => void;
-}
+type Props = { keys: GeneratedKeyPair; encrypted: boolean; onClear: () => void };
 
-export function KeyDisplay({ keys, handleBack }: KeyDisplayProps) {
-  const getAlgorithmColor = (algorithm: string) => {
-    switch (algorithm) {
-      case "rsa":
-        return "blue";
-      case "ed25519":
-        return "green";
-      default:
-        return "gray";
-    }
-  };
-
-  const getKeySizeColor = (keySize?: number) => {
-    if (!keySize) return "gray";
-    if (keySize >= 4096) return "green";
-    if (keySize >= 2048) return "blue";
-    if (keySize >= 1024) return "yellow";
-    return "red";
-  };
+export function KeyDisplay({ keys, encrypted, onClear }: Props) {
+  const [revealed, setRevealed] = useState(false);
+  const rsa = keys.algorithm === "rsa";
+  const file = rsa ? "id_rsa" : "id_ed25519";
+  const save = (text: string, name: string) =>
+    saveDataToFile(text, "Save key", [], { title: "Saved", message: `${name} is saved.` }, name);
 
   return (
-    <Stack gap="md">
-      <Group justify="space-between" align="center">
-        <Group gap="sm">
-          <Text fw={600}>Key Information</Text>
-          <Badge color={getAlgorithmColor(keys.algorithm)} variant="light" size="sm">
-            {keys.algorithm.toUpperCase()}
-          </Badge>
-          {keys.keySize && (
-            <Badge color={getKeySizeColor(keys.keySize)} variant="light" size="sm">
-              {keys.keySize} bits
-            </Badge>
-          )}
-          <Badge color="gray" variant="light" size="sm">
-            {keys.format.toUpperCase()}
-          </Badge>
-        </Group>
-        <Button
-          w="fit-content"
-          variant="subtle"
-          onClick={handleBack}
-          leftSection={<BsArrowLeft size={16} />}
-          size="xs"
+    <Split columns={LIST_COLUMNS}>
+      <Pane
+        label="Fingerprint"
+        action={
+          <Button size="xs" variant="subtle" color="red" onClick={onClear}>
+            Clear keys
+          </Button>
+        }
+      >
+        <div className={classes.print}>
+          <pre aria-hidden="true">
+            {randomArt(keys.fingerprint.sha256, rsa ? `RSA ${keys.keySize}` : "ED25519 256")}
+          </pre>
+          <dl>
+            <div>
+              <dt>SHA-256</dt>
+              <dd>{keys.fingerprint.sha256}</dd>
+            </div>
+            <div>
+              <dt>MD5</dt>
+              <dd>{keys.fingerprint.md5}</dd>
+            </div>
+            {keys.comment && (
+              <div>
+                <dt>Comment</dt>
+                <dd>{keys.comment}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </Pane>
+      <Split rows="minmax(0, 2fr) minmax(0, 3fr) auto">
+        <Pane
+          label="Public key"
+          action={
+            <>
+              <Button
+                size="xs"
+                variant="subtle"
+                onClick={() => save(`${keys.publicKey.trim()}\n`, `${file}.pub`)}
+              >
+                Save file
+              </Button>
+              <CopyButton value={keys.publicKey} fullWidth={false} label="Copy public key" />
+            </>
+          }
         >
-          Generate New Keys
-        </Button>
-      </Group>
-      <Grid>
-        <Grid.Col span={6}>
-          <Stack gap="sm">
-            <Group justify="space-between" align="center">
-              <Text fw={600} size="sm" c="red">
-                Private Key
-              </Text>
-              <CopyButton variant="light" value={keys.privateKey} label="Copy Private Key" />
-            </Group>
-            <Textarea
-              value={keys.privateKey}
-              readOnly
-              rows={8}
-              styles={{
-                input: {
-                  fontFamily: "monospace",
-                  fontSize: "13px",
-                },
-              }}
-            />
-          </Stack>
-        </Grid.Col>
-        <Grid.Col span={6}>
-          <Stack gap="sm">
-            <Group justify="space-between" align="center">
-              <Text fw={600} size="sm" c="green">
-                Public Key
-              </Text>
-              <CopyButton variant="light" value={keys.publicKey} label="Copy Public Key" />
-            </Group>
-            <Textarea
-              value={keys.publicKey}
-              readOnly
-              rows={8}
-              styles={{
-                input: {
-                  fontFamily: "monospace",
-                  fontSize: "13px",
-                },
-              }}
-            />
-          </Stack>
-        </Grid.Col>
-      </Grid>
-      <Alert icon={<BsShieldExclamation />} color="red" variant="light">
-        <Text size="xs">
-          <strong>Keep this private key secure!</strong> Never share it or commit it to version
-          control.
-        </Text>
-      </Alert>
-
-      <Stack gap="md">
-        <Group gap="sm">
-          <Text fw={600} size="sm">
-            Key Fingerprints
-          </Text>
-        </Group>
-        <Box>
-          <Text size="xs" c="dimmed" fw={500}>
-            MD5 Fingerprint
-          </Text>
-          <Group justify="space-between" align="center">
-            <Text size="sm" ff="monospace" c="dark">
-              {keys.fingerprint.md5}
-            </Text>
-            <CopyButton variant="light" value={keys.fingerprint.md5} label="Copy MD5" />
-          </Group>
-        </Box>
-        <Box>
-          <Text size="xs" c="dimmed" fw={500}>
-            SHA256 Fingerprint
-          </Text>
-          <Group justify="space-between" align="center">
-            <Text size="sm" ff="monospace" c="dark">
-              {keys.fingerprint.sha256}
-            </Text>
-            <CopyButton variant="light" value={keys.fingerprint.sha256} label="Copy SHA256" />
-          </Group>
-        </Box>
-        {keys.comment && (
-          <Box>
-            <Text size="xs" c="dimmed" fw={500}>
-              Comment
-            </Text>
-            <Text size="sm" c="dark">
-              {keys.comment}
-            </Text>
-          </Box>
-        )}
-      </Stack>
-    </Stack>
+          <PaneText aria-label="Public key" readOnly value={keys.publicKey} />
+        </Pane>
+        <Pane
+          label="Private key"
+          action={
+            <>
+              <Button size="xs" variant="subtle" onClick={() => setRevealed(v => !v)}>
+                {revealed ? "Hide key" : "Show key"}
+              </Button>
+              <Button size="xs" variant="subtle" onClick={() => save(keys.privateKey, file)}>
+                Save file
+              </Button>
+              <CopyButton
+                variant="light"
+                value={keys.privateKey}
+                fullWidth={false}
+                label="Copy private key"
+              />
+            </>
+          }
+          footer={
+            encrypted
+              ? "Encrypted with your passphrase"
+              : "Not encrypted. Anyone with this file can use it."
+          }
+        >
+          {revealed ? (
+            <PaneText aria-label="Private key" readOnly value={keys.privateKey} />
+          ) : (
+            <Empty>The private key is hidden. Keep it to yourself.</Empty>
+          )}
+        </Pane>
+        <Pane label="Use this key">
+          <div className={classes.steps}>
+            <p>Save both files in ~/.ssh, then protect the private one and test it:</p>
+            <code>chmod 600 ~/.ssh/{file}</code>
+            <code>ssh -i ~/.ssh/{file} user@host</code>
+          </div>
+        </Pane>
+      </Split>
+    </Split>
   );
 }

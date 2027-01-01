@@ -41,7 +41,7 @@
     "devUrl": "http://localhost:3001"
   },
   "identifier": "com.smith.devbox",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "productName": "Devbox",
   "mainBinaryName": "devbox",
   "plugins": {
@@ -90,6 +90,14 @@
           "https:",
           "tauri:",
           "asset:"
+        ],
+        "frame-src": [
+          "'self'",
+          "blob:",
+          "data:",
+          "http:",
+          "https:",
+          "mcpapp:"
         ],
         "worker-src": [
           "'self'",

@@ -1,0 +1,91 @@
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+[data-part="scheme"] {
+  --part: var(--code-word);
+}
+[data-part="username"],
+[data-part="password"] {
+  --part: #f0c98a;
+}
+[data-part="hostname"] {
+  --part: #fff;
+}
+[data-part="port"] {
+  --part: var(--code-number);
+}
+[data-part="path"] {
+  --part: var(--code-key);
+}
+[data-part="query"] {
+  --part: var(--code-string);
+}
+[data-part="hash"] {
+  --part: var(--code-error);
+}
+
+.anatomy {
+  max-height: 130px;
+  margin: 0;
+  overflow: auto;
+  font: 500 19px/1.65 var(--mono);
+  overflow-wrap: anywhere;
+  color: #8a8a8a;
+}
+.anatomy[data-stale] {
+  opacity: 0.45;
+}
+.anatomy button {
+  display: inline;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--part);
+  background: none;
+  cursor: pointer;
+}
+.anatomy button[data-active] {
+  background: #ffffff21;
+}
+
+.parts {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6px;
+  overflow: auto;
+}
+.parts label {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  padding-left: 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--app-soft);
+}
+.parts label:is(:hover, [data-active]) {
+  background: #ffffff0f;
+}
+.parts label:focus-within {
+  background: #ffffff17;
+  box-shadow: inset 0 0 0 1px var(--tint-strong);
+}
+.parts input {
+  min-width: 0;
+  padding: 11px 10px;
+  border: 0;
+  outline: 0;
+  font: 13.5px/1.4 var(--mono);
+  color: var(--part);
+  background: none;
+}
+.parts input::placeholder {
+  color: #8a8a8a;
+}

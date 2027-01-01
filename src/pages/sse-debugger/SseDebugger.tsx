@@ -1,20 +1,8 @@
-import {
-  ActionIcon,
-  Badge,
-  Box,
-  Button,
-  Code,
-  Group,
-  Paper,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-  Title,
-  Tooltip,
-} from "@mantine/core";
+import { Empty, Pane, Split, Status, Workspace } from "@/components/Pane";
+import classes from "./sse.module.css";
+import { ActionIcon, Button, Group, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
-import { BsBroadcast, BsTrash, BsX } from "react-icons/bs";
+import { BsBroadcast, BsX } from "react-icons/bs";
 import { TbPlus } from "react-icons/tb";
 
 interface SseEvent {
@@ -30,12 +18,20 @@ interface HeaderRow {
   value: string;
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  connecting: "yellow",
-  connected: "green",
-  error: "red",
-  closed: "gray",
-  idle: "gray",
+const STATUS_TONES = {
+  idle: "off",
+  connecting: "busy",
+  connected: "on",
+  error: "error",
+  closed: "off",
+} as const;
+
+const STATUS_WORDS = {
+  idle: "Not connected",
+  connecting: "Connecting",
+  connected: "Connected",
+  error: "Connection failed",
+  closed: "Stream closed",
 };
 
 export default function SseDebugger() {
@@ -138,139 +134,125 @@ export default function SseDebugger() {
   const isActive = status === "connected" || status === "connecting";
 
   return (
-    <Stack className="overflow-padding" h="100%" gap="sm">
-      <Group gap="xs">
-        <BsBroadcast size={18} />
-        <Title order={4}>SSE Debugger</Title>
-        <Badge color={STATUS_COLORS[status]} size="sm">
-          {status}
-        </Badge>
-        {errorMsg && (
-          <Text size="xs" c="red">
-            {errorMsg}
-          </Text>
-        )}
-      </Group>
-
-      <Stack gap={4}>
-        <Group gap="xs" wrap="nowrap">
+    <Workspace>
+      <Stack gap={8}>
+        <Group gap={8} wrap="nowrap">
           <TextInput
+            aria-label="Stream address"
             placeholder="https://example.com/events"
             value={url}
             onChange={e => setUrl(e.currentTarget.value)}
+            onKeyDown={e => e.key === "Enter" && !isActive && connect()}
             style={{ flex: 1 }}
-            size="sm"
-            styles={{ input: { fontFamily: "monospace" } }}
+            styles={{ input: { fontFamily: "var(--mono)" } }}
           />
           {isActive ? (
-            <Button size="sm" color="red" variant="light" onClick={disconnect}>
+            <Button variant="danger" onClick={disconnect}>
               Disconnect
             </Button>
           ) : (
-            <Button size="sm" variant="filled" onClick={connect}>
-              Connect
-            </Button>
+            <Button onClick={connect}>Connect</Button>
           )}
         </Group>
-
-        <Stack gap={4}>
-          {headers.map((h, i) => (
-            <Group key={i} gap="xs" wrap="nowrap">
-              <TextInput
-                placeholder="Header name"
-                size="xs"
-                value={h.key}
-                onChange={e => updateHeader(i, "key", e.currentTarget.value)}
-                style={{ flex: 1 }}
-              />
-              <TextInput
-                placeholder="Value"
-                size="xs"
-                value={h.value}
-                onChange={e => updateHeader(i, "value", e.currentTarget.value)}
-                style={{ flex: 2 }}
-              />
-              <ActionIcon size="sm" variant="subtle" color="red" onClick={() => removeHeader(i)}>
-                <BsX size={14} />
-              </ActionIcon>
-            </Group>
-          ))}
-          <Button
-            size="xs"
-            variant="subtle"
-            leftSection={<TbPlus size={12} />}
-            onClick={addHeader}
-            w="fit-content"
-          >
+        {headers.map((h, i) => (
+          <Group key={i} gap={8} wrap="nowrap">
+            <TextInput
+              aria-label="Header name"
+              placeholder="Header name"
+              size="xs"
+              value={h.key}
+              onChange={e => updateHeader(i, "key", e.currentTarget.value)}
+              style={{ flex: 1 }}
+            />
+            <TextInput
+              aria-label="Header value"
+              placeholder="Value"
+              size="xs"
+              value={h.value}
+              onChange={e => updateHeader(i, "value", e.currentTarget.value)}
+              style={{ flex: 2 }}
+            />
+            <ActionIcon
+              variant="subtle"
+              color="red"
+              aria-label="Remove header"
+              onClick={() => removeHeader(i)}
+            >
+              <BsX size={18} />
+            </ActionIcon>
+          </Group>
+        ))}
+        <Group justify="space-between">
+          <Button size="xs" variant="subtle" leftSection={<TbPlus size={14} />} onClick={addHeader}>
             Add header
           </Button>
-        </Stack>
+          {errorMsg && (
+            <Text size="sm" c="red.3" role="alert">
+              {errorMsg}
+            </Text>
+          )}
+        </Group>
       </Stack>
-
-      <Group justify="space-between">
-        <Group gap="xs">
-          <TextInput
-            placeholder="Filter by type or data…"
-            size="xs"
-            value={filter}
-            onChange={e => setFilter(e.currentTarget.value)}
-            w={220}
-          />
-          <Badge size="sm" variant="outline">
-            {filtered.length} events
-          </Badge>
-        </Group>
-        <Group gap="xs">
-          <Switch
-            size="xs"
-            label="Auto-scroll"
-            checked={autoScroll}
-            onChange={e => setAutoScroll(e.currentTarget.checked)}
-          />
-          <Tooltip label="Clear events">
-            <ActionIcon size="sm" variant="subtle" color="red" onClick={() => setEvents([])}>
-              <BsTrash size={12} />
-            </ActionIcon>
-          </Tooltip>
-        </Group>
-      </Group>
-
-      <Box
-        ref={scrollRef}
-        style={{
-          flex: 1,
-          overflowY: "auto",
-          border: "1px solid var(--mantine-color-dark-4)",
-          borderRadius: 8,
-          padding: 8,
-          fontFamily: "monospace",
-        }}
-        bg="dark.9"
-      >
-        {filtered.length === 0 ? (
-          <Text size="xs" c="dimmed" ta="center" mt="xl">
-            {status === "idle" ? "Connect to an SSE endpoint to see events" : "Waiting for events…"}
-          </Text>
-        ) : (
-          <Stack gap={4}>
-            {filtered.map(evt => (
-              <Paper key={evt.id} p="xs" radius="sm" bg="dark.8" withBorder={false}>
-                <Group gap="xs" mb={2}>
-                  <Text size="xs" c="dimmed">
-                    {evt.timestamp}
-                  </Text>
-                  <Badge size="xs" color="blue" variant="light">
-                    {evt.type}
-                  </Badge>
-                </Group>
-                <Code block style={{ fontSize: 11, maxHeight: 120, overflow: "auto" }}>
-                  {evt.data}
-                </Code>
-              </Paper>
-            ))}
-          </Stack>
-        )}
-      </Box>
-    </Stack>
+      <Split columns="minmax(0, 1fr)">
+        <Pane
+          label={
+            <>
+              Events
+              <Status tone={STATUS_TONES[status]}>{STATUS_WORDS[status]}</Status>
+            </>
+          }
+          action={
+            <>
+              <Switch
+                size="xs"
+                label="Auto-scroll"
+                checked={autoScroll}
+                onChange={e => setAutoScroll(e.currentTarget.checked)}
+              />
+              <TextInput
+                aria-label="Filter events"
+                placeholder="Filter by type or data"
+                size="xs"
+                value={filter}
+                onChange={e => setFilter(e.currentTarget.value)}
+                w={190}
+              />
+              <Button
+                size="xs"
+                variant="subtle"
+                color="red"
+                disabled={!events.length}
+                onClick={() => setEvents([])}
+              >
+                Clear events
+              </Button>
+            </>
+          }
+          footer={
+            filter
+              ? `${filtered.length} of ${events.length} events match`
+              : `${events.length} ${events.length === 1 ? "event" : "events"}`
+          }
+        >
+          {filtered.length === 0 ? (
+            <Empty icon={<BsBroadcast />}>
+              {isActive
+                ? "Connected. Events appear here as they arrive."
+                : "Enter a stream address and connect. Events appear here as they arrive."}
+            </Empty>
+          ) : (
+            <div ref={scrollRef} className={classes.events}>
+              {filtered.map(evt => (
+                <div key={evt.id} className={classes.event}>
+                  <time>{evt.timestamp}</time>
+                  <span>{evt.type}</span>
+                  <pre>{evt.data}</pre>
+                </div>
+              ))}
+            </div>
+          )}
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

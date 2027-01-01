@@ -6,6 +6,7 @@ import { Box, Stack } from "@mantine/core";
 import { Spotlight } from "@mantine/spotlight";
 import { WebInterstitial } from "./components/WebInterstitial";
 import { loader as monacoLoader } from "@monaco-editor/react";
+import cx from "clsx";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,6 +20,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { BsSearch } from "react-icons/bs";
 import { AppRoutes } from "./components/AppRoutes";
+import { Light } from "./components/Light";
 import { Sidebar } from "./components/Sidebar";
 import { APP_CONFIG } from "./constants/app";
 import { sidebarTools } from "./constants/sidebar";
@@ -59,18 +61,11 @@ function App() {
       sidebarTools.map(tool => ({
         id: tool.to,
         label: tool.text,
+        description: tool.description,
         onClick: () => navigate(tool.to),
-        leftSection: tool.icon,
+        leftSection: <span className={classes.spotlightIcon}>{tool.icon}</span>,
       })),
     [navigate]
-  );
-
-  const resizeHandleStyles = useMemo(
-    () => ({
-      backgroundColor: "light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-8))",
-      width: PANEL_CONFIG.resizeHandle.width,
-    }),
-    []
   );
 
   useEffect(() => {
@@ -109,7 +104,8 @@ function App() {
 
     // Monaco loader setup for production builds
     if (process.env.NODE_ENV === "production") {
-      monacoLoader.config({ paths: { vs: "/vs" } });
+      // A full address, because the desktop app's workers can't resolve a path on its own.
+      monacoLoader.config({ paths: { vs: `${window.location.origin}/vs` } });
     }
 
     if (panelRef.current) {
@@ -144,9 +140,14 @@ function App() {
     }
   }, [sidebarCollapsed]);
 
-  const handleAnimationEnd = useCallback(() => {
-    setRouteAnimation(location);
-  }, [location, setRouteAnimation]);
+  // Animations inside a tool bubble up here too. Only the page's own one ends a route change.
+  const handleAnimationEnd = useCallback(
+    (e: React.AnimationEvent) => {
+      if (e.target !== e.currentTarget) return;
+      setRouteAnimation(location);
+    },
+    [location, setRouteAnimation]
+  );
 
   return (
     <Box className={classes.appWrapper} role="application" aria-label="Devbox Developer Tools">
@@ -154,7 +155,7 @@ function App() {
         <Panel
           id="sidebar"
           collapsible
-          className={classes.sidebar}
+          className={cx(classes.sidebar, { [classes.sidebarCollapsed]: sidebarCollapsed })}
           ref={panelRef}
           collapsedSize={PANEL_CONFIG.sidebar.collapsedSize}
           defaultSize={PANEL_CONFIG.sidebar.defaultSize}
@@ -165,15 +166,24 @@ function App() {
         >
           <Sidebar collapsed={sidebarCollapsed} setCollapsed={setSidebarCollapsed} />
         </Panel>
-        <PanelResizeHandle style={resizeHandleStyles} aria-label="Resize sidebar" />
+        <PanelResizeHandle className={classes.resizeHandle} aria-label="Resize sidebar" />
         <Panel className={classes.featuresWrapper}>
+          {/* The dashboard has the same light, full size. */}
+          {location.pathname !== "/dashboard" && (
+            <div className={classes.band}>
+              <div>
+                <Light />
+              </div>
+            </div>
+          )}
           <Stack
             className={`${classes.features} ${animation}`}
             onAnimationEnd={handleAnimationEnd}
-            gap={2}
-            h="100%"
+            gap={0}
           >
-            <AppRoutes location={routeLocation} />
+            <div className={classes.page}>
+              <AppRoutes location={routeLocation} />
+            </div>
           </Stack>
         </Panel>
       </PanelGroup>
@@ -185,6 +195,18 @@ function App() {
           "aria-label": "Search and navigate tools",
         }}
         actions={spotlightActions}
+        nothingFound="No tool matches that. Try another word."
+        highlightQuery
+        scrollable
+        maxHeight={440}
+        size={600}
+        radius="lg"
+        classNames={{
+          content: classes.spotlight,
+          search: classes.spotlightSearch,
+          action: classes.spotlightAction,
+          actionDescription: classes.spotlightDescription,
+        }}
       />
       <WebInterstitial />
     </Box>

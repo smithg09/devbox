@@ -1,4 +1,7 @@
+import { version } from "../../package.json";
+
 export const APP_CONFIG = {
+  VERSION: version,
   PROJECT_URL: "https://github.com/smithg09/devbox",
   RELEASES_URL: "https://github.com/smithg09/devbox/releases",
   PANEL: {

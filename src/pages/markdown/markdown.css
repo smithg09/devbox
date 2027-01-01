@@ -28,13 +28,13 @@
 
 .markdown-preview h1 {
   font-size: 2em;
-  border-bottom: 1px solid var(--mantine-color-gray-3);
+  border-bottom: 1px solid var(--app-line);
   padding-bottom: 0.3em;
 }
 
 .markdown-preview h2 {
   font-size: 1.5em;
-  border-bottom: 1px solid var(--mantine-color-gray-3);
+  border-bottom: 1px solid var(--app-line);
   padding-bottom: 0.3em;
 }
 
@@ -46,15 +46,15 @@
 .markdown-preview blockquote {
   margin: 0;
   padding: 0 1em;
-  color: var(--mantine-color-gray-6);
-  border-left: 4px solid var(--mantine-color-gray-3);
+  color: var(--app-soft);
+  border-left: 4px solid var(--app-line);
 }
 
 .markdown-preview code {
   padding: 0.2em 0.4em;
   margin: 0;
   font-size: 85%;
-  background-color: var(--mantine-color-gray-1);
+  background-color: var(--app-field);
   border-radius: 3px;
   font-family: "Monaco", "Consolas", "Courier New", monospace;
 }
@@ -62,9 +62,9 @@
 .markdown-preview pre {
   padding: 1em;
   overflow: auto;
-  background-color: var(--mantine-color-gray-1);
+  background-color: var(--app-field);
   border-radius: 6px;
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--app-line);
 }
 
 .markdown-preview pre code {
@@ -85,12 +85,12 @@
 .markdown-preview th,
 .markdown-preview td {
   padding: 8px 12px;
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--app-line);
   text-align: left;
 }
 
 .markdown-preview th {
-  background-color: var(--mantine-color-gray-1);
+  background-color: var(--app-field);
   font-weight: 600;
 }
 
@@ -106,7 +106,7 @@
 
 .markdown-preview hr {
   height: 2px;
-  background-color: var(--mantine-color-gray-3);
+  background-color: var(--app-line);
   border: none;
   margin: 2em 0;
 }
@@ -133,64 +133,64 @@
 }
 
 .markdown-preview::-webkit-scrollbar-track {
-  background: var(--mantine-color-gray-1);
+  background: var(--app-field);
   border-radius: 4px;
 }
 
 .markdown-preview::-webkit-scrollbar-thumb {
-  background: var(--mantine-color-gray-4);
+  background: var(--mantine-color-dark-1);
   border-radius: 4px;
 }
 
 .markdown-preview::-webkit-scrollbar-thumb:hover {
-  background: var(--mantine-color-gray-5);
+  background: var(--mantine-color-dark-2);
 }
 
 /* Dark mode support */
 [data-mantine-color-scheme="dark"] .markdown-preview {
-  color: var(--mantine-color-gray-0);
+  color: var(--mantine-color-dark-0);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview h1,
 [data-mantine-color-scheme="dark"] .markdown-preview h2 {
-  border-bottom-color: var(--mantine-color-gray-7);
+  border-bottom-color: var(--app-line);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview blockquote {
-  color: var(--mantine-color-gray-4);
-  border-left-color: var(--mantine-color-gray-7);
+  color: var(--mantine-color-dark-1);
+  border-left-color: var(--app-line);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview code {
-  background-color: var(--mantine-color-gray-8);
+  background-color: var(--app-raised);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview pre {
-  background-color: var(--mantine-color-gray-8);
-  border-color: var(--mantine-color-gray-7);
+  background-color: var(--app-raised);
+  border-color: var(--app-line);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview th,
 [data-mantine-color-scheme="dark"] .markdown-preview td {
-  border-color: var(--mantine-color-gray-7);
+  border-color: var(--app-line);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview th {
-  background-color: var(--mantine-color-gray-8);
+  background-color: var(--app-raised);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview hr {
-  background-color: var(--mantine-color-gray-7);
+  background-color: var(--app-line);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview::-webkit-scrollbar-track {
-  background: var(--mantine-color-gray-8);
+  background: var(--app-raised);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview::-webkit-scrollbar-thumb {
-  background: var(--mantine-color-gray-6);
+  background: var(--app-soft);
 }
 
 [data-mantine-color-scheme="dark"] .markdown-preview::-webkit-scrollbar-thumb:hover {
-  background: var(--mantine-color-gray-5);
+  background: var(--mantine-color-dark-2);
 }

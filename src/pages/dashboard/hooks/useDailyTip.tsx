@@ -13,8 +13,7 @@ const TIPS: Tip[] = [
     id: "shortcut-cmdf",
     text: (
       <>
-        Press <Kbd>{mod}</Kbd>+<Kbd>F</Kbd> (or <Kbd>/</Kbd>) to open Spotlight search across all
-        tools.
+        Press <Kbd>{mod}</Kbd>+<Kbd>K</Kbd> to search every tool.
       </>
     ),
   },
@@ -22,7 +21,7 @@ const TIPS: Tip[] = [
     id: "sidebar-toggle",
     text: (
       <>
-        Toggle the sidebar with <Kbd>{mod}</Kbd>+<Kbd>B</Kbd> to maximize workspace.
+        Toggle the sidebar with <Kbd>{mod}</Kbd>+<Kbd>B</Kbd> for more room.
       </>
     ),
   },
@@ -32,7 +31,7 @@ const TIPS: Tip[] = [
   },
   {
     id: "dashboard-rss",
-    text: "Add RSS feeds to Dashboard to keep up with your favorite sources.",
+    text: "Add your own RSS feeds to the news on this page.",
   },
   {
     id: "regex-visualize",
@@ -47,7 +46,7 @@ const TIPS: Tip[] = [
       </>
     ),
   },
-  { id: "hide-tools", text: "Hide tools you rarely use from Settings → Sidebar." },
+  { id: "hide-tools", text: "Hide tools you rarely use in Settings." },
   { id: "regex-library", text: "Browse the Regex Pattern Library for ready-made examples." },
   { id: "timezone-compare", text: "Compare multiple cities at once in the Timezone board." },
 ];

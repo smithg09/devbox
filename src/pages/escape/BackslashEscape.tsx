@@ -1,5 +1,6 @@
+import { receive } from "@/utils/handoff";
+import { Pane, PaneText, Split, Workspace, textFacts } from "@/components/Pane";
 import { CopyButton } from "@/components/CopyButton";
-import { Group, Stack, Text, Textarea, Title } from "@mantine/core";
 import { useState } from "react";
 
 const escapeString = (input: string) =>
@@ -44,62 +45,45 @@ const unescapeString = (input: string) => {
 };
 
 export default function BackslashEscape() {
-  const [unescapedText, setUnescapedText] = useState<string>("");
-  const [escapedText, setEscapedText] = useState<string>("");
+  const [unescapedText, setUnescapedText] = useState<string>(() => receive("/escape") ?? "");
+  const [escapedText, setEscapedText] = useState<string>(() => escapeString(unescapedText));
 
   return (
-    <Stack className="overflow-padding overflow-auto" h="100%" gap="md" pt="xl">
-      <Group justify="space-between">
-        <Title order={4}>Backslash Escape / Unescape</Title>
-      </Group>
-
-      <Stack gap={8}>
-        <Group justify="space-between">
-          <Text size="sm" c="dimmed">
-            Unescaped
-          </Text>
-          <CopyButton
+    <Workspace>
+      <Split>
+        <Pane
+          label="Plain text"
+          footer={textFacts(unescapedText)}
+          action={
+            <CopyButton value={unescapedText} variant="light" label="Copy text" fullWidth={false} />
+          }
+        >
+          <PaneText
+            aria-label="Plain text"
+            placeholder="Type or paste text to escape"
             value={unescapedText}
-            size="xs"
-            variant="subtle"
-            label="Copy"
-            fullWidth={false}
+            onChange={e => {
+              setUnescapedText(e.currentTarget.value);
+              setEscapedText(escapeString(e.currentTarget.value));
+            }}
           />
-        </Group>
-        <Textarea
-          autosize
-          minRows={10}
-          value={unescapedText}
-          onChange={e => {
-            setUnescapedText(e.currentTarget.value);
-            setEscapedText(escapeString(e.currentTarget.value));
-          }}
-          placeholder="Type raw text to escape..."
-        />
-      </Stack>
-      <Stack gap={8}>
-        <Group justify="space-between">
-          <Text size="sm" c="dimmed">
-            Escaped
-          </Text>
-          <CopyButton
+        </Pane>
+        <Pane
+          label="Escaped"
+          footer={textFacts(escapedText)}
+          action={<CopyButton value={escapedText} label="Copy escaped" fullWidth={false} />}
+        >
+          <PaneText
+            aria-label="Escaped"
+            placeholder="Or paste escaped text here to turn it back"
             value={escapedText}
-            size="xs"
-            variant="subtle"
-            label="Copy"
-            fullWidth={false}
+            onChange={e => {
+              setUnescapedText(unescapeString(e.currentTarget.value));
+              setEscapedText(e.currentTarget.value);
+            }}
           />
-        </Group>
-        <Textarea
-          autosize
-          minRows={10}
-          value={escapedText}
-          onChange={e => {
-            setUnescapedText(unescapeString(e.currentTarget.value));
-            setEscapedText(e.currentTarget.value);
-          }}
-        />
-      </Stack>
-    </Stack>
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

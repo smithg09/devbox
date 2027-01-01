@@ -209,7 +209,9 @@ export function useRssFeeds() {
       setLoading(true);
       try {
         const enabledFeeds = feeds.filter(f => f.enabled);
-        const results = await Promise.all(enabledFeeds.map(f => parseRss(f.url, force)));
+        // A feed that fails is skipped, so one dead site doesn't empty the whole list.
+        const settled = await Promise.allSettled(enabledFeeds.map(f => parseRss(f.url, force)));
+        const results = settled.map(r => (r.status === "fulfilled" ? r.value : []));
         // mixmatch same source entries, so that no entry with same source appears twice
         const mixed = results.flat().reduce(
           (acc, item) => {

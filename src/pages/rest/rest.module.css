@@ -1,0 +1,239 @@
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px !important;
+}
+.tabs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: -4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 96px;
+  padding-right: 6px;
+  border-radius: 8px;
+  color: var(--app-soft);
+}
+.tab[data-active] {
+  color: #fff;
+  background: var(--control);
+  box-shadow: var(--control-edge);
+}
+.tab > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 200px;
+  padding: 7px 6px 7px 11px;
+  border: 0;
+  font: 540 13px/1.4 var(--sans);
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.tab > button:hover {
+  color: #fff;
+}
+.tab span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-method] {
+  --method: var(--code-string);
+}
+[data-method="DELETE"] {
+  --method: var(--code-error);
+}
+:is([data-method="POST"], [data-method="PUT"], [data-method="PATCH"]) {
+  --method: var(--code-key);
+}
+.tab b,
+.recent b {
+  font-size: 12px;
+  font-weight: 640;
+  color: var(--method);
+}
+
+.recent {
+  max-height: 340px;
+  overflow: auto;
+}
+.recent :global(.mantine-Menu-itemLabel) {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: baseline;
+}
+.recent span {
+  overflow: hidden;
+  font: 12.5px/1.5 var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.address {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--app-field);
+  box-shadow: inset 0 0 0 1px #ffffff21;
+}
+.address:focus-within {
+  box-shadow: inset 0 0 0 1px var(--tint-strong);
+}
+.address select {
+  align-self: stretch;
+  flex: none;
+  width: 104px;
+  padding: 0 26px 0 12px;
+  border: 0;
+  border-radius: 8px;
+  font: 640 13.5px/1 var(--sans);
+  color: var(--method);
+  background: no-repeat right 10px center / 10px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23a9a9a9' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+  appearance: none;
+  cursor: pointer;
+}
+.address select:hover {
+  background-color: #ffffff12;
+}
+.address option {
+  color: #fff;
+  background: var(--app-pop);
+}
+.address input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  font: 13.5px/1 var(--mono);
+  color: var(--mantine-color-text);
+  background: none;
+}
+.address input::placeholder {
+  font-family: var(--sans);
+  color: var(--app-soft);
+}
+
+.body,
+.response {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+.response > :first-child {
+  padding: 10px 16px;
+}
+.response > :last-child,
+.body > :last-child {
+  min-height: 0;
+}
+.response iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.picture {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 16px;
+  overflow: auto;
+}
+.picture img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.stale {
+  opacity: 0.55;
+}
+
+.status {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+  white-space: nowrap;
+  font-weight: 440;
+  color: var(--app-soft);
+  font-variant-numeric: tabular-nums;
+}
+.status strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 660;
+  text-overflow: ellipsis;
+  color: var(--code-string);
+}
+.status[data-class="3"] strong {
+  color: var(--code-key);
+}
+.status:is([data-class="4"], [data-class="5"]) strong {
+  color: var(--code-error);
+}
+
+.files {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+.files > :not(button) {
+  width: 100%;
+}
+.files span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.headers {
+  width: 100%;
+  border-collapse: collapse;
+  font: 12.5px/1.55 var(--mono);
+}
+.headers td {
+  padding: 8px 16px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #ffffff0a;
+}
+.headers td:first-child {
+  width: 36%;
+  color: var(--code-key);
+}
+.scroll {
+  height: 100%;
+  overflow: auto;
+}
+.padded {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 14px 16px;
+}

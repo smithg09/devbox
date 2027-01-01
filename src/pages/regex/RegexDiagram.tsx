@@ -1,4 +1,3 @@
-import { Stack, Text, Code, Box, Badge, Group } from "@mantine/core";
 import classes from "./RegexAdvanced.module.css";
 
 interface RegexDiagramProps {
@@ -30,14 +29,16 @@ export const RegexDiagram = ({ pattern }: RegexDiagramProps) => {
           components.push({
             type: "charclass",
             value: charClass,
-            description: "Character class",
+            description: charClass.startsWith("[^")
+              ? "One character not in this set"
+              : "One character from this set",
           });
           currentIndex = endIndex + 1;
         } else {
           components.push({
             type: "literal",
             value: char,
-            description: "Literal character",
+            description: "This exact character",
           });
           currentIndex++;
         }
@@ -57,7 +58,11 @@ export const RegexDiagram = ({ pattern }: RegexDiagramProps) => {
         components.push({
           type: "group",
           value: group,
-          description: "Capture group",
+          description: group.startsWith("(?:")
+            ? "Group, not captured"
+            : /^\(\?<?[=!]/.test(group)
+              ? "Look around, not part of the match"
+              : "Captured group",
         });
         currentIndex = groupEnd + 1;
       } else if (["+", "*", "?", "{"].includes(char)) {
@@ -92,7 +97,7 @@ export const RegexDiagram = ({ pattern }: RegexDiagramProps) => {
         components.push({
           type: "literal",
           value: char,
-          description: "Literal character",
+          description: "This exact character",
         });
         currentIndex++;
       }
@@ -103,7 +108,7 @@ export const RegexDiagram = ({ pattern }: RegexDiagramProps) => {
 
   const getEscapeDescription = (char: string) => {
     const escapes: { [key: string]: string } = {
-      d: "Any digit (0-9)",
+      d: "Any digit",
       w: "Any word character",
       s: "Any whitespace",
       n: "Newline",
@@ -123,7 +128,10 @@ export const RegexDiagram = ({ pattern }: RegexDiagramProps) => {
     };
 
     if (quantifier.startsWith("{")) {
-      return `Specific quantity: ${quantifier}`;
+      return `Repeats ${quantifier
+        .slice(1, -1)
+        .replace(/^(\d+),$/, "$1 or more")
+        .replace(/^(\d+),(\d+)$/, "$1 to $2")} times`;
     }
 
     return quantifiers[quantifier] || quantifier;
@@ -137,76 +145,14 @@ export const RegexDiagram = ({ pattern }: RegexDiagramProps) => {
     return anchors[anchor] || anchor;
   };
 
-  const getColorForType = (type: string) => {
-    const colors: { [key: string]: string } = {
-      escape: "blue",
-      charclass: "green",
-      group: "orange",
-      quantifier: "red",
-      anchor: "purple",
-      literal: "gray",
-    };
-    return colors[type] || "gray";
-  };
-
-  if (!pattern) {
-    return (
-      <Box className={classes.regexDiagram}>
-        <Text size="sm" c="dimmed">
-          Enter a regex pattern to see its visual diagram
-        </Text>
-      </Box>
-    );
-  }
-
-  const components = analyzePattern(pattern);
-
   return (
-    <Stack gap="md">
-      <Group justify="space-between">
-        <Text size="sm" fw={500}>
-          Pattern Diagram
-        </Text>
-        <Badge variant="light" size="sm">
-          Visual Analysis
-        </Badge>
-      </Group>
-
-      <Box className={classes.regexDiagram}>
-        <Stack gap="sm">
-          {/* Visual representation */}
-          <Group gap="xs" align="center">
-            {components.map((component, index) => (
-              <Badge
-                key={index}
-                variant="light"
-                color={getColorForType(component.type)}
-                size="lg"
-                style={{ fontFamily: "monospace" }}
-              >
-                {component.value}
-              </Badge>
-            ))}
-          </Group>
-
-          {/* Detailed breakdown */}
-          <Stack gap="xs" mt="md">
-            <Text size="sm" fw={500}>
-              Component Breakdown:
-            </Text>
-            {components.map((component, index) => (
-              <Group key={index} gap="sm" align="flex-start">
-                <Code c={getColorForType(component.type)} fz="sm">
-                  {component.value}
-                </Code>
-                <Text size="xs" c="dimmed">
-                  {component.description}
-                </Text>
-              </Group>
-            ))}
-          </Stack>
-        </Stack>
-      </Box>
-    </Stack>
+    <ol className={classes.parts}>
+      {analyzePattern(pattern).map((part, i) => (
+        <li key={i} data-type={part.type}>
+          <code>{part.value}</code>
+          <span>{part.description}</span>
+        </li>
+      ))}
+    </ol>
   );
 };

@@ -1,5 +1,7 @@
+import { receive } from "@/utils/handoff";
+import { Pane, PaneText, Split, Workspace, textFacts } from "@/components/Pane";
 import { CopyButton } from "@/components/CopyButton";
-import { Box, Checkbox, Group, SegmentedControl, Stack, Text, Textarea } from "@mantine/core";
+import { Checkbox, Group, SegmentedControl, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useState } from "react";
 
@@ -12,7 +14,7 @@ const fromUrlSafe = (s: string, enabled: boolean) =>
 
 export default function Base64() {
   const [execMode, setExecMode] = useState<Mode>("auto");
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => receive("/base64") ?? "");
   const [output, setOutput] = useState("");
   const [urlSafe, setUrlSafe] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,74 +59,47 @@ export default function Base64() {
   }, [debouncedInput, execMode, urlSafe]);
 
   return (
-    <Stack className="overflow-padding overflow-auto" h="100%">
-      {error && (
-        <Text fz="xs" c="red" fw={700}>
-          {error}
-        </Text>
-      )}
-      <Group gap="xs" dir="row" justify="space-between">
-        <Group>
-          <SegmentedControl
-            size="xs"
-            value={execMode}
-            onChange={e => setExecMode(e as Mode)}
-            data={[
-              { label: "Encode", value: "encode" },
-              { label: "Auto", value: "auto" },
-              { label: "Decode", value: "decode" },
-            ]}
-          />
-          <Checkbox
-            size="xs"
-            label="URL Safe"
-            checked={urlSafe}
-            onChange={e => setUrlSafe(e.currentTarget.checked)}
-          />
-        </Group>
-        <CopyButton
-          fullWidth={false}
+    <Workspace>
+      <Group gap="md">
+        <SegmentedControl
           size="xs"
-          variant="light"
-          value={output}
-          label="Copy Output"
+          value={execMode}
+          onChange={e => setExecMode(e as Mode)}
+          data={[
+            { label: "Detect", value: "auto" },
+            { label: "Encode", value: "encode" },
+            { label: "Decode", value: "decode" },
+          ]}
         />
+        <Checkbox
+          size="xs"
+          label="URL-safe"
+          checked={urlSafe}
+          onChange={e => setUrlSafe(e.currentTarget.checked)}
+        />
+        {error && (
+          <Text size="sm" c="red.3" role="alert">
+            {error}
+          </Text>
+        )}
       </Group>
-      <Group wrap="nowrap" grow style={{ height: "100%", width: "100%" }}>
-        <Box
-          h="100%"
-          w="100%"
-          flex={1}
-          style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}
-        >
-          <Textarea
-            label="Input"
-            placeholder="Paste text or base64 here"
-            onChange={e => setInput(e.target.value)}
+      <Split>
+        <Pane label="Input" footer={textFacts(input)}>
+          <PaneText
+            aria-label="Input"
+            placeholder="Paste text or Base64"
             value={input}
-            minRows={18}
-            maxRows={20}
-            autosize
-            spellCheck={false}
-            h="100%"
+            onChange={e => setInput(e.currentTarget.value)}
           />
-        </Box>
-        <Box
-          h="100%"
-          flex={1}
-          style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}
+        </Pane>
+        <Pane
+          label="Result"
+          footer={textFacts(output)}
+          action={<CopyButton fullWidth={false} value={output} label="Copy result" />}
         >
-          <Textarea
-            label="Result"
-            minRows={18}
-            maxRows={20}
-            autosize
-            value={output}
-            readOnly
-            spellCheck={false}
-          />
-        </Box>
-      </Group>
-    </Stack>
+          <PaneText aria-label="Result" value={output} readOnly />
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

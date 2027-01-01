@@ -19,7 +19,7 @@ export const useCronParser = (expression: string) => {
 
     if (newValidation.isValid) {
       setMeaning(parseCronExpression(expression));
-      setNextExecutions(getNextExecutions(expression, 3));
+      setNextExecutions(getNextExecutions(expression, 8));
       setComplexity(analyzeCronComplexity(expression));
     } else {
       setMeaning("Invalid cron expression");

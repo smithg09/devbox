@@ -2,36 +2,136 @@
   height: 100%;
   width: 100%;
   display: flex;
-  gap: 10px;
 }
 
+/* The panel library works in percentages. These keep the sidebar usable on very narrow and very wide windows. */
 .sidebar {
-  transition: 0.2s ease-in-out;
+  min-width: 224px;
+  max-width: 288px;
+  background: var(--app-side);
+}
+:global(html.tauri) .sidebar {
+  background: #1b1b1bd9;
+}
+.sidebarCollapsed {
+  min-width: 68px;
+  max-width: 68px;
+}
+
+.resizeHandle {
+  position: relative;
+  width: 1px;
+  background: #ffffff12;
+  transition: background-color 0.15s;
+}
+.resizeHandle::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  z-index: 3;
+}
+.resizeHandle:hover,
+.resizeHandle[data-resize-handle-state="drag"] {
+  background: var(--tint-strong);
 }
 
 .featuresWrapper {
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-7));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--app);
+}
+
+/* A glimpse of the dashboard's light above every tool. It lies over the first controls and only ever
+   adds light, so it fades out without a seam and its dark parts are the plain background. */
+.band {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 62px;
+  overflow: hidden;
+  mix-blend-mode: lighten;
+  mask-image:
+    linear-gradient(#000, #000000d9 22%, #0000007a 48%, #0000002b 74%, transparent),
+    linear-gradient(90deg, transparent 22%, #00000059 46%, #000 74%);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+/* Start screens have the big light instead. */
+.featuresWrapper:has([data-start]) .band {
+  display: none;
+}
+/* Drawn taller than it shows, so the brightest part is what you see. */
+.band > div {
+  position: absolute;
+  inset: 0 0 auto;
+  isolation: isolate;
+  height: 300px;
+  filter: brightness(1.05);
 }
 
 .features {
-  height: 100%;
+  position: relative;
+  flex: 1;
+  min-height: 0;
   width: 100%;
   overflow: hidden;
 }
 
-.buttonRoot {
-  &[data-variant="danger"] {
-    background-color: var(--mantine-color-red-8);
-    color: var(--mantine-color-white);
-    &:hover {
-      background-color: var(--mantine-color-red-9);
-    }
+.page {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.spotlight {
+  background: #212121;
+  border: 1px solid #ffffff1f;
+  box-shadow:
+    0 0 0 1px #0b0b0b,
+    0 0 90px -20px #4e64d466,
+    0 40px 80px -24px #000;
+}
+.spotlightSearch {
+  height: 58px;
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 500;
+}
+.spotlightAction {
+  padding: 8px 10px;
+  border-radius: 9px;
+}
+.spotlightIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 17px;
+  background: #ffffff0d;
+}
+.spotlightAction[data-selected] {
+  background: #333;
+  color: #fff;
+
+  & .spotlightIcon {
+    background: var(--key-face);
+    box-shadow: var(--key-edge);
   }
-  /* Override default disabled styles */
-  &[data-variant="danger"]:disabled {
-    background-color: transparent;
-    color: var(--mantine-color-white);
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+}
+.spotlightDescription,
+.spotlightAction[data-selected] .spotlightDescription {
+  color: var(--app-soft);
+  opacity: 1;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spotlightAction mark {
+  color: #fff;
+  background: #5a6cd680;
+  border-radius: 3px;
 }
