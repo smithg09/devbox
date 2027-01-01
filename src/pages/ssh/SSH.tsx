@@ -1,185 +1,119 @@
-import {
-  Alert,
-  Button,
-  Group,
-  PasswordInput,
-  ScrollArea,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  Grid,
-} from "@mantine/core";
-import { useInputState } from "@mantine/hooks";
-import { BsLightning } from "react-icons/bs";
-import { KeyAlgorithm, KeyFormat, KeySize } from "./types/ssh";
-import { useKeyGeneration } from "./hooks/useKeyGeneration";
+import { Split, Workspace } from "@/components/Pane";
+import { Start, StartBar, StartBox } from "@/components/Start";
+import { Button, NativeSelect, PasswordInput, Text, TextInput } from "@mantine/core";
+import { useState } from "react";
 import { KeyDisplay } from "./components/KeyDisplay";
+import { useKeyGeneration } from "./hooks/useKeyGeneration";
+import classes from "./ssh.module.css";
+import { KeyAlgorithm, KeyFormat, KeySize } from "./types/ssh";
 
-const KEY_SIZES: { value: string; label: string; description: string }[] = [
-  { value: "1024", label: "1024 bits", description: "Legacy - Not recommended for new keys" },
+const KINDS: { value: string; name: string; text: string }[] = [
   {
-    value: "2048",
-    label: "2048 bits",
-    description: "Standard - Good balance of security and performance",
+    value: "ed25519",
+    name: "Ed25519",
+    text: "Short and fast. Works with GitHub and OpenSSH 6.5+.",
   },
-  { value: "3072", label: "3072 bits", description: "Enhanced - Higher security" },
-  { value: "4096", label: "4096 bits", description: "Maximum - Highest security" },
-];
-
-const ALGORITHMS: { value: string; label: string; description: string }[] = [
-  { value: "rsa", label: "RSA", description: "Widely supported, configurable key sizes" },
-  { value: "ed25519", label: "ED25519", description: "Modern, fast, and secure (256-bit)" },
-];
-
-const FORMATS: { value: string; label: string; description: string }[] = [
-  { value: "openssh", label: "OpenSSH", description: "Standard SSH format" },
-  { value: "pem", label: "PEM", description: "Privacy-Enhanced Mail format" },
+  { value: "rsa-4096", name: "RSA 4096", text: "For older servers that don't know Ed25519." },
+  { value: "rsa-3072", name: "RSA 3072", text: "What ssh-keygen used by default until 2023." },
+  { value: "rsa-2048", name: "RSA 2048", text: "The smallest size still considered safe." },
 ];
 
 export default function SSH() {
-  const [algorithm, setAlgorithm] = useInputState<KeyAlgorithm>("rsa");
-  const [keySize, setKeySize] = useInputState<string>("2048");
-  const [format, setFormat] = useInputState<KeyFormat>("openssh");
-  const [comment, setComment] = useInputState("");
-  const [passphrase, setPassphrase] = useInputState("");
-
+  const [kind, setKind] = useState("ed25519");
+  const [format, setFormat] = useState<KeyFormat>("openssh");
+  const [comment, setComment] = useState("");
+  const [passphrase, setPassphrase] = useState("");
   const { isGenerating, generatedKeys, error, generateKeys, clearKeys } = useKeyGeneration();
 
-  const handleGenerate = async () => {
-    await generateKeys({
-      algorithm,
-      keySize: algorithm === "rsa" ? (parseInt(keySize) as KeySize) : undefined,
+  const generate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const [algorithm, size] = kind.split("-");
+    generateKeys({
+      algorithm: algorithm as KeyAlgorithm,
+      keySize: size ? (Number(size) as KeySize) : undefined,
       format,
       comment: comment.trim() || undefined,
-      passphrase: passphrase.trim() || undefined,
+      passphrase: passphrase || undefined,
     });
   };
 
-  const handleBack = () => {
-    clearKeys();
-  };
-
-  const getKeySizeWarning = (size: string) => {
-    if (size === "1024") {
-      return "Warning: 1024-bit keys are considered weak by modern standards";
-    }
-    if (size === "4096") {
-      return "Note: 4096-bit keys provide maximum security but may be slower";
-    }
-    return null;
-  };
-
   return (
-    <ScrollArea
-      className="overflow-padding"
-      h="100%"
-      scrollbars="y"
-      type="never"
-      overscrollBehavior="none"
-    >
-      <Stack gap="md" align="left" pb={12}>
-        {!generatedKeys ? (
-          <>
-            <Stack gap="lg">
-              <Group gap="sm">
-                <Text fw={600}>Generate SSH Keys</Text>
-              </Group>
-
-              <Grid>
-                <Grid.Col span={6}>
-                  <Select
-                    label="Algorithm"
-                    description="Choose the cryptographic algorithm"
-                    value={algorithm}
-                    onChange={value => setAlgorithm(value as KeyAlgorithm)}
-                    data={ALGORITHMS}
-                    disabled={isGenerating}
-                  />
-                </Grid.Col>
-                <Grid.Col span={6}>
-                  <Select
-                    label="Format"
-                    description="Choose the key format"
-                    value={format}
-                    onChange={value => setFormat(value as KeyFormat)}
-                    data={FORMATS}
-                    disabled={isGenerating}
-                  />
-                </Grid.Col>
-              </Grid>
-
-              {algorithm === "rsa" && (
-                <Select
-                  label="Key Size"
-                  description="Larger keys are more secure but slower"
-                  value={keySize}
-                  onChange={value => setKeySize(value || "2048")}
-                  data={KEY_SIZES}
-                  disabled={isGenerating}
-                />
-              )}
-
-              {algorithm === "ed25519" && (
-                <Alert color="blue" variant="light" radius="md">
-                  <Text size="sm">
-                    <strong>ED25519 Keys:</strong> Use a fixed 256-bit key size and are considered
-                    more secure and faster than RSA.
-                  </Text>
-                </Alert>
-              )}
-
-              {getKeySizeWarning(keySize) && (
-                <Alert color={keySize === "1024" ? "red" : "blue"} variant="light" radius="md">
-                  <Text size="sm">{getKeySizeWarning(keySize)}</Text>
-                </Alert>
-              )}
-
-              <Grid>
-                <Grid.Col span={6}>
-                  <TextInput
-                    label="Comment (Optional)"
-                    description="Add a comment to identify this key"
-                    value={comment}
-                    onChange={e => setComment(e.target.value)}
-                    placeholder="user@hostname"
-                    disabled={isGenerating}
-                  />
-                </Grid.Col>
-                <Grid.Col span={6}>
-                  <PasswordInput
-                    label="Passphrase (Optional)"
-                    description="Encrypt the private key with a passphrase"
-                    value={passphrase}
-                    onChange={e => setPassphrase(e.target.value)}
-                    placeholder="Leave empty for no passphrase"
-                    disabled={isGenerating}
-                  />
-                </Grid.Col>
-              </Grid>
-              <Button
-                leftSection={<BsLightning />}
-                onClick={handleGenerate}
-                loading={isGenerating}
-                mt={12}
-                variant="light"
-              >
-                Generate Key Pair
-              </Button>
-            </Stack>
-
-            {error && (
-              <Alert color="red" variant="light">
-                <Text size="sm">{error}</Text>
-              </Alert>
-            )}
-          </>
-        ) : (
-          <>
-            <KeyDisplay keys={generatedKeys} handleBack={handleBack} />
-          </>
-        )}
-      </Stack>
-    </ScrollArea>
+    <Workspace>
+      {generatedKeys ? (
+        <KeyDisplay
+          keys={generatedKeys}
+          encrypted={Boolean(passphrase)}
+          onClear={() => {
+            clearKeys();
+            setPassphrase("");
+          }}
+        />
+      ) : (
+        <Split columns="minmax(0, 1fr)">
+          <Start text="You get a public key for the server and a private key to keep. Both are made on this device.">
+            <form onSubmit={generate}>
+              <StartBox>
+                <div className={classes.form}>
+                  <fieldset className={classes.kinds} disabled={isGenerating}>
+                    <legend>Key type</legend>
+                    {KINDS.map(k => (
+                      <label key={k.value}>
+                        <input
+                          type="radio"
+                          name="kind"
+                          value={k.value}
+                          checked={kind === k.value}
+                          onChange={() => setKind(k.value)}
+                        />
+                        <b>{k.name}</b>
+                        <span>{k.text}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <div className={classes.fields}>
+                    <TextInput
+                      label="Comment (optional)"
+                      placeholder="work laptop"
+                      value={comment}
+                      onChange={e => setComment(e.currentTarget.value)}
+                    />
+                    <PasswordInput
+                      label="Passphrase (optional)"
+                      autoComplete="new-password"
+                      value={passphrase}
+                      onChange={e => setPassphrase(e.currentTarget.value)}
+                    />
+                    <NativeSelect
+                      label="Private key format"
+                      value={format}
+                      onChange={e => setFormat(e.currentTarget.value as KeyFormat)}
+                      data={[
+                        { value: "openssh", label: "OpenSSH" },
+                        { value: "pem", label: "PEM" },
+                      ]}
+                    />
+                  </div>
+                  {format === "pem" && kind === "ed25519" && (
+                    <Text size="sm" c="dimmed">
+                      The ssh command can&apos;t read Ed25519 keys in PEM. Use OpenSSH for that.
+                    </Text>
+                  )}
+                </div>
+                <StartBar>
+                  {error && (
+                    <Text size="sm" c="red.3" role="alert" mr="auto">
+                      {error}
+                    </Text>
+                  )}
+                  <Button type="submit" loading={isGenerating}>
+                    Generate keys
+                  </Button>
+                </StartBar>
+              </StartBox>
+            </form>
+          </Start>
+        </Split>
+      )}
+    </Workspace>
   );
 }

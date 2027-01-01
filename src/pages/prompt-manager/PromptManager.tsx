@@ -1,26 +1,30 @@
+import {
+  Empty,
+  LIST_COLUMNS,
+  Pane,
+  PaneText,
+  PickList,
+  PickRow,
+  Split,
+  textFacts,
+  Workspace,
+} from "@/components/Pane";
 import { saveDataToFile } from "@/utils/functions";
 import { MonacoEditor } from "@/components/Monaco/Editor";
 import { settingsStore } from "@/utils/store";
 import {
   ActionIcon,
-  Badge,
-  Box,
   Button,
-  Code,
   Group,
   Modal,
-  Paper,
   PasswordInput,
-  ScrollArea,
   Select,
   Stack,
   Text,
   TextInput,
-  Title,
-  Tooltip,
 } from "@mantine/core";
 import { useEffect, useState } from "react";
-import { BsDownload, BsKey, BsPlay, BsPlus, BsTrash } from "react-icons/bs";
+import { BsDownload, BsKey, BsPlus, BsTrash } from "react-icons/bs";
 import { TbVersions } from "react-icons/tb";
 
 interface PromptVersion {
@@ -180,215 +184,167 @@ export default function PromptManager() {
   };
 
   return (
-    <Stack className="overflow-padding" h="100%" gap="sm">
-      <Group justify="space-between">
-        <Group gap="xs">
-          <TbVersions size={18} />
-          <Title order={4}>Prompt Version Manager</Title>
-        </Group>
-        <Group gap="xs">
-          <Button
-            size="xs"
-            variant="subtle"
-            leftSection={<BsDownload size={12} />}
-            onClick={exportAll}
+    <>
+      <Workspace>
+        <Split columns={LIST_COLUMNS}>
+          <Pane
+            label="Versions"
+            action={
+              <Button
+                size="xs"
+                variant={selected ? "light" : "filled"}
+                leftSection={<BsPlus size={16} />}
+                onClick={addVersion}
+              >
+                New version
+              </Button>
+            }
+            footer={`${versions.length} saved on this device`}
           >
-            Export all
-          </Button>
-          <Tooltip label={hasStoredKey ? "API key saved — click to update" : "Add API key"}>
-            <Button
-              size="xs"
-              variant={hasStoredKey ? "light" : "subtle"}
-              color={hasStoredKey ? "green" : undefined}
-              leftSection={<BsKey size={12} />}
-              onClick={openApiModal}
-            >
-              {hasStoredKey ? "API key" : "Add API key"}
-            </Button>
-          </Tooltip>
-          <Button size="xs" variant="light" leftSection={<BsPlus size={12} />} onClick={addVersion}>
-            New version
-          </Button>
-        </Group>
-      </Group>
-
-      <Group align="start" h="100%" gap="sm" wrap="nowrap" style={{ flex: 1, overflow: "hidden" }}>
-        <Stack w={220} h="100%" gap={4}>
-          <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-            Versions ({versions.length})
-          </Text>
-          <ScrollArea h="100%" style={{ flex: 1 }}>
-            <Stack gap={4}>
-              {versions.length === 0 ? (
-                <Text size="xs" c="dimmed" ta="center" mt="xl">
-                  No versions yet
-                </Text>
-              ) : (
-                versions.map(v => (
-                  <Paper
+            {versions.length === 0 ? (
+              <Empty icon={<TbVersions />}>
+                Save each rewrite of a prompt as a version, then run them to compare.
+              </Empty>
+            ) : (
+              <PickList>
+                {versions.map(v => (
+                  <PickRow
                     key={v.id}
-                    p="xs"
-                    radius="sm"
-                    withBorder
-                    style={{
-                      cursor: "pointer",
-                      borderColor:
-                        selected?.id === v.id ? "var(--mantine-color-blue-5)" : undefined,
-                    }}
+                    selected={selected?.id === v.id}
                     onClick={() => setSelected(v)}
+                    action={
+                      <ActionIcon
+                        size="sm"
+                        variant="subtle"
+                        color="red"
+                        aria-label={`Delete ${v.name}`}
+                        onClick={() => deleteVersion(v.id)}
+                      >
+                        <BsTrash size={13} />
+                      </ActionIcon>
+                    }
                   >
-                    <Group justify="space-between" wrap="nowrap" gap={4}>
-                      <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-                        <Text size="xs" fw={600} truncate>
-                          {v.name}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {v.model}
-                        </Text>
-                        {v.lastRun && (
-                          <Text size="xs" c="dimmed">
-                            ran {new Date(v.lastRun).toLocaleDateString()}
-                          </Text>
-                        )}
-                      </Stack>
-                      <Tooltip label="Delete">
-                        <ActionIcon
-                          size="xs"
-                          variant="subtle"
-                          color="red"
-                          onClick={e => {
-                            e.stopPropagation();
-                            deleteVersion(v.id);
-                          }}
-                        >
-                          <BsTrash size={10} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  </Paper>
-                ))
-              )}
-            </Stack>
-          </ScrollArea>
-        </Stack>
+                    <Text size="sm" fw={560} truncate>
+                      {v.name}
+                    </Text>
+                    <Text size="xs" c="dimmed" truncate>
+                      {v.model}
+                      {v.lastRun && `, ran ${new Date(v.lastRun).toLocaleDateString()}`}
+                    </Text>
+                  </PickRow>
+                ))}
+              </PickList>
+            )}
+          </Pane>
 
-        {selected ? (
-          <ScrollArea style={{ flex: 1, height: "100%" }} offsetScrollbars>
-            <Stack gap="sm" pr={4}>
-              <Group gap="xs">
+          {selected ? (
+            <Split
+              rows={
+                selected.lastOutput
+                  ? "auto minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr)"
+                  : "auto minmax(0, 1fr) minmax(0, 2fr)"
+              }
+            >
+              <Group gap={8} p="10px 12px">
                 <TextInput
+                  aria-label="Version name"
                   value={selected.name}
                   onChange={e => updateSelected({ name: e.currentTarget.value })}
                   size="xs"
-                  style={{ flex: 1 }}
+                  style={{ flex: 2, minWidth: 120 }}
                   placeholder="Version name"
                 />
                 <TextInput
+                  aria-label="Tags"
                   value={selected.tags}
                   onChange={e => updateSelected({ tags: e.currentTarget.value })}
                   size="xs"
-                  w={160}
-                  placeholder="Tags (comma-separated)"
+                  style={{ flex: 1, minWidth: 90 }}
+                  placeholder="Tags"
                 />
                 <Select
+                  aria-label="Model"
                   data={MODELS}
                   value={selected.model}
                   onChange={v => updateSelected({ model: v ?? selected.model })}
                   size="xs"
-                  w={220}
+                  w={190}
                 />
-                <Button
-                  size="xs"
-                  variant="filled"
-                  leftSection={<BsPlay size={12} />}
-                  loading={running}
-                  onClick={run}
-                >
-                  Run
+                <Button size="xs" loading={running} onClick={run}>
+                  Run prompt
                 </Button>
               </Group>
-
-              <Stack gap={4}>
-                <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                  System prompt
-                </Text>
-                <Box h={120}>
-                  <MonacoEditor
-                    language="markdown"
-                    width="100%"
-                    height="100%"
-                    value={selected.system}
-                    setValue={v => updateSelected({ system: v || "" })}
-                  />
-                </Box>
-              </Stack>
-
-              <Stack gap={4}>
-                <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                  User prompt
-                </Text>
-                <Box h={300}>
-                  <MonacoEditor
-                    language="markdown"
-                    width="100%"
-                    height="100%"
-                    value={selected.prompt}
-                    setValue={v => updateSelected({ prompt: v || "" })}
-                  />
-                </Box>
-              </Stack>
-
+              <Pane label="System prompt">
+                <MonacoEditor
+                  language="markdown"
+                  value={selected.system}
+                  setValue={v => updateSelected({ system: v || "" })}
+                />
+              </Pane>
+              <Pane label="User prompt" footer={textFacts(selected.prompt)}>
+                <MonacoEditor
+                  language="markdown"
+                  value={selected.prompt}
+                  setValue={v => updateSelected({ prompt: v || "" })}
+                />
+              </Pane>
               {selected.lastOutput && (
-                <Stack gap={4}>
-                  <Group gap="xs">
-                    <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                      Last output
-                    </Text>
-                    {selected.lastRun && (
-                      <Badge size="xs" variant="outline">
-                        {new Date(selected.lastRun).toLocaleString()}
-                      </Badge>
-                    )}
-                  </Group>
-                  <Code block style={{ fontSize: 12, whiteSpace: "pre-wrap" }}>
-                    {selected.lastOutput}
-                  </Code>
-                </Stack>
+                <Pane
+                  label="Last output"
+                  footer={selected.lastRun && new Date(selected.lastRun).toLocaleString()}
+                >
+                  <PaneText aria-label="Last output" readOnly value={selected.lastOutput} />
+                </Pane>
               )}
-            </Stack>
-          </ScrollArea>
-        ) : (
-          <Text size="sm" c="dimmed" ta="center" mt="xl" style={{ flex: 1 }}>
-            Create a new version or select one from the list
-          </Text>
-        )}
-      </Group>
+            </Split>
+          ) : (
+            <Empty>Create a version or choose one from the list.</Empty>
+          )}
+        </Split>
+        <Group justify="flex-end" gap={4}>
+          <Button
+            size="xs"
+            variant="subtle"
+            leftSection={<BsKey size={14} />}
+            onClick={openApiModal}
+          >
+            {hasStoredKey ? "Change API key" : "Add API key"}
+          </Button>
+          <Button
+            size="xs"
+            variant="subtle"
+            leftSection={<BsDownload size={13} />}
+            disabled={!versions.length}
+            onClick={exportAll}
+          >
+            Export versions
+          </Button>
+        </Group>
+      </Workspace>
 
       <Modal
         opened={showApiModal}
         onClose={() => setShowApiModal(false)}
-        title={hasStoredKey ? "Edit API Key" : "Add API Key"}
+        title={hasStoredKey ? "Change API key" : "Add an API key"}
         size="sm"
       >
         <Stack gap="md">
-          <Text size="sm" c="dimmed">
-            Enter your Anthropic or OpenAI API key. Stored locally on your device only.
-          </Text>
           <PasswordInput
-            label="API Key"
+            label="Anthropic or OpenAI key"
+            description="Kept on this device. Sent only to the provider when you run a prompt."
             value={apiKey}
             onChange={e => setApiKey(e.currentTarget.value)}
-            placeholder="sk-ant-... or sk-..."
+            placeholder="sk-ant-… or sk-…"
             data-autofocus
           />
-          <Group justify="flex-end">
-            <Button variant="light" onClick={() => setShowApiModal(false)}>
+          <Group justify="flex-end" gap={8}>
+            <Button variant="subtle" onClick={() => setShowApiModal(false)}>
               Cancel
             </Button>
-            <Button onClick={saveApiKey}>{hasStoredKey ? "Update & Run" : "Save & Run"}</Button>
+            <Button onClick={saveApiKey}>Save and run</Button>
           </Group>
         </Stack>
       </Modal>
-    </Stack>
+    </>
   );
 }

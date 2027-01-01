@@ -1,12 +1,19 @@
 import { settingsStore } from "@/utils/store";
-import { Button, Group, SegmentedControl, Stack } from "@mantine/core";
+import { Workspace } from "@/components/Pane";
+import { Button, Group, SegmentedControl } from "@mantine/core";
+import { DatePickerInput } from "@mantine/dates";
+import { buildInstantForTzDateAtTime, getTimeOfDayMinutesInTz } from "./utils";
 import { useEffect, useState } from "react";
 import TimezonesBoard from "./components/TimezonesBoard";
 import { TimeFormat, TIMEZONE_PREFERENCES_KEY, TimezonePreferencesV1, TimezoneRow } from "./types";
 
 const DEFAULT_PREFS: TimezonePreferencesV1 = {
   version: 1,
-  rows: [{ id: crypto.randomUUID(), label: "India", timeZone: "Asia/Kolkata" }],
+  rows: [
+    { id: crypto.randomUUID(), label: "India", timeZone: "Asia/Kolkata" },
+    { id: crypto.randomUUID(), label: "London, United Kingdom", timeZone: "Europe/London" },
+    { id: crypto.randomUUID(), label: "New York, United States", timeZone: "America/New_York" },
+  ],
   timeFormat: "h24",
   lastReferenceIso: undefined,
   sliderZoom: "hours",
@@ -33,7 +40,6 @@ export default function Timezone() {
       if (mounted && saved && saved.version === 1) {
         setPreferences(saved);
         setReference(saved.lastReferenceIso ? new Date(saved.lastReferenceIso) : new Date());
-        console.log("Loaded timezone prefs", saved);
         if (saved.live !== undefined) {
           setLive(saved.live);
         }
@@ -69,38 +75,59 @@ export default function Timezone() {
     setPreferences(prev => ({ ...prev, rows: prev.rows.filter(r => r.id !== id) }));
   };
 
+  const pick = (date: Date) => {
+    setLive(false);
+    setReference(date);
+  };
+
+  // Changing the day keeps the time of day, as read in the first place on the board.
+  const home = preferences.rows.find(r => !r.isNew)?.timeZone ?? "UTC";
+  const pickDay = (date: Date | null) => {
+    if (!date) return;
+    const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+    pick(buildInstantForTzDateAtTime(noon, home, getTimeOfDayMinutesInTz(reference, home)));
+  };
+
   return (
-    <Stack className="overflow-padding overflow-auto" h="100%" gap="md" pt="xl">
+    <Workspace>
       <Group justify="space-between" wrap="nowrap">
-        <Group>
+        <Group gap={8}>
+          <DatePickerInput
+            size="xs"
+            aria-label="Day to compare"
+            value={reference}
+            onChange={pickDay}
+            w={150}
+          />
           <SegmentedControl
             data={[
-              { value: "h12", label: "12h" },
-              { value: "h24", label: "24h" },
+              { value: "h12", label: "12-hour" },
+              { value: "h24", label: "24-hour" },
             ]}
             value={preferences.timeFormat}
-            onChange={e => {
+            onChange={e =>
               setPreferences(prev => ({
                 ...prev,
                 timeFormat: e as TimeFormat,
-              }));
-            }}
+              }))
+            }
             size="xs"
           />
-          <Button
-            size="xs"
-            variant="danger"
-            disabled={live}
-            onClick={() => {
-              setLive(true);
-              setReference(new Date());
-            }}
-          >
-            Reset to now
-          </Button>
+          {!live && (
+            <Button
+              size="xs"
+              variant="subtle"
+              onClick={() => {
+                setLive(true);
+                setReference(new Date());
+              }}
+            >
+              Back to now
+            </Button>
+          )}
         </Group>
-        <Button size="xs" variant="light" onClick={handleAdd}>
-          Add timezone
+        <Button size="xs" onClick={handleAdd}>
+          Add place
         </Button>
       </Group>
 
@@ -108,10 +135,8 @@ export default function Timezone() {
         rows={preferences.rows}
         reference={reference}
         timeFormat={preferences.timeFormat}
+        onPick={pick}
         onRemove={handleRemove}
-        onPauseLive={() => setLive(false)}
-        onSetReference={setReference}
-        isLive={live}
         onRowChange={(row: TimezoneRow) =>
           setPreferences(prev => ({
             ...prev,
@@ -119,6 +144,6 @@ export default function Timezone() {
           }))
         }
       />
-    </Stack>
+    </Workspace>
   );
 }

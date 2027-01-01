@@ -1,24 +1,11 @@
-import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Card,
-  CopyButton,
-  Flex,
-  Group,
-  Progress,
-  Select,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-} from "@mantine/core";
-import { notifications } from "@mantine/notifications";
-import { useEffect, useState } from "react";
-import { BsCheck, BsCopy, BsDownload, BsGithub, BsSearch, BsTrash } from "react-icons/bs";
+import { CopyButton } from "@/components/CopyButton";
+import { Empty, formatBytes, Pane, SETTINGS_COLUMNS, Split, Workspace } from "@/components/Pane";
+import { ResultRow } from "@/components/ResultRow";
+import { openExternal } from "@/utils/openExternal";
+import { Button, Group, NativeSelect, Text, TextInput } from "@mantine/core";
+import { useEffect, useMemo, useState } from "react";
+import { BsBoxSeam } from "react-icons/bs";
+import classes from "./bundle.module.css";
 
 interface DependencyInfo {
   name: string;
@@ -50,529 +37,35 @@ interface PackageInfo {
   dependencyTree?: { [key: string]: DependencyInfo };
 }
 
-const formatBytes = (bytes: number): string => {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-};
+type Row = { key: string; dep: DependencyInfo; depth: number; total: number };
 
-const getSizeColor = (size: number): string => {
-  if (size < 50000) return "green"; // < 50KB
-  if (size < 200000) return "yellow"; // < 200KB
-  if (size < 500000) return "orange"; // < 500KB
-  return "red"; // >= 500KB
-};
+/** A package's own size plus everything it brings in. */
+function withNested(dep: DependencyInfo): number {
+  return (dep.dependencies ?? []).reduce((sum, d) => sum + withNested(d), dep.size);
+}
 
-const DependencyTreeMap = ({ packages, title }: { packages: DependencyInfo[]; title: string }) => {
-  if (!packages || packages.length === 0) return null;
+/** The tree as rows, heaviest branch first. */
+function toRows(deps: DependencyInfo[], depth = 0, path = ""): Row[] {
+  return [...deps]
+    .sort((a, b) => withNested(b) - withNested(a))
+    .flatMap(dep => {
+      const key = `${path}/${dep.name}`;
+      return [
+        { key, dep, depth, total: withNested(dep) },
+        ...toRows(dep.dependencies ?? [], depth + 1, key),
+      ];
+    });
+}
 
-  // Calculate total size including nested dependencies
-  const calculateTotalSize = (pkg: DependencyInfo): number => {
-    let total = pkg.size;
-    if (pkg.dependencies) {
-      total += pkg.dependencies.reduce((sum, dep) => sum + calculateTotalSize(dep), 0);
-    }
-    return total;
-  };
-
-  const packagesWithNestedSizes = packages.map(pkg => ({
-    ...pkg,
-    totalSize: calculateTotalSize(pkg),
-  }));
-
-  const grandTotalSize = packagesWithNestedSizes.reduce((sum, pkg) => sum + pkg.totalSize, 0);
-
-  // Enhanced color scheme for different levels
-  const getEnhancedBoxColor = (size: number, level: number = 0, baseHue: number = 210): string => {
-    const saturation = Math.max(30, 70 - level * 15);
-    const lightness = Math.max(35, 65 - level * 10);
-
-    if (size > 50000) return `hsl(${baseHue}, ${saturation}%, ${lightness - 10}%)`;
-    if (size > 20000) return `hsl(${baseHue}, ${saturation}%, ${lightness}%)`;
-    return `hsl(${baseHue}, ${saturation}%, ${lightness + 10}%)`;
-  };
-
-  const getHueForLevel = (level: number): number => {
-    const hues = [210, 142, 25, 0, 270]; // Blue, Green, Orange, Red, Purple
-    return hues[Math.min(level, hues.length - 1)];
-  };
-
-  const renderNestedTreeMapBox = (
-    pkg: DependencyInfo & { totalSize: number },
-    level: number = 0
-  ) => {
-    const percentage = (pkg.totalSize / grandTotalSize) * 100;
-    // Adjust flex basis for wrapping - aim for roughly 5-6 boxes per row
-    const flexBasis = Math.max(Math.min(percentage * 0.8, 18), 12); // Between 12% and 18% width
-    const hasNested = pkg.dependencies && pkg.dependencies.length > 0;
-    const baseHue = getHueForLevel(level);
-
-    return (
-      <Tooltip
-        key={`${pkg.name}-${level}`}
-        label={
-          <Stack gap="xs">
-            <Text size="sm" fw={600}>
-              {pkg.name}
-            </Text>
-            <Text size="xs">v{pkg.version}</Text>
-            <Text size="xs">Direct Size: {formatBytes(pkg.size)}</Text>
-            <Text size="xs">Total Size: {formatBytes(pkg.totalSize)}</Text>
-            <Text size="xs">Gzipped: {formatBytes(pkg.gzip)}</Text>
-            <Text size="xs">{percentage.toFixed(1)}% of total bundle</Text>
-            <Text size="xs">Depth Level: {level}</Text>
-            {hasNested && (
-              <Text size="xs" c="dimmed">
-                {pkg.dependencies!.length} nested{" "}
-                {pkg.dependencies!.length === 1 ? "dependency" : "dependencies"}
-              </Text>
-            )}
-          </Stack>
-        }
-        position="top"
-        withArrow
-      >
-        <Box
-          style={{
-            flex: `0 0 ${flexBasis}%`,
-            minHeight: `${Math.max(60 + level * 8, 60)}px`,
-            flexGrow: 1,
-            backgroundColor: getEnhancedBoxColor(pkg.totalSize, level, baseHue),
-            border: `2px solid ${getEnhancedBoxColor(pkg.totalSize, level, baseHue).replace(")", ", 0.8)")}`,
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: hasNested ? "flex-start" : "center",
-            alignItems: "center",
-            cursor: "pointer",
-            transition: "all 0.2s ease",
-            padding: "6px",
-            position: "relative",
-            overflow: "hidden",
-            boxShadow: `0 2px 6px rgba(0,0,0,${0.1 + level * 0.05})`,
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.transform = "scale(1.02)";
-            e.currentTarget.style.zIndex = "10";
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.transform = "scale(1)";
-            e.currentTarget.style.zIndex = "1";
-          }}
-        >
-          {/* Package header */}
-          <Box style={{ textAlign: "center", marginBottom: hasNested ? "4px" : "0" }}>
-            <Text
-              size={level === 0 ? "xs" : "xs"}
-              fw={level === 0 ? 700 : 600}
-              c="white"
-              style={{
-                textShadow: "1px 1px 2px rgba(0,0,0,0.8)",
-                wordBreak: "break-word",
-                lineHeight: 1.1,
-              }}
-              lineClamp={1}
-            >
-              {pkg.name}
-            </Text>
-            <Text
-              size="xs"
-              c="white"
-              style={{
-                textShadow: "1px 1px 2px rgba(0,0,0,0.8)",
-                marginTop: "1px",
-              }}
-            >
-              {formatBytes(pkg.totalSize)}
-            </Text>
-            {percentage >= 8 && (
-              <Text
-                size="xs"
-                c="white"
-                style={{
-                  textShadow: "1px 1px 2px rgba(0,0,0,0.8)",
-                  marginTop: "1px",
-                }}
-              >
-                {percentage.toFixed(1)}%
-              </Text>
-            )}
-          </Box>
-
-          {/* Nested dependencies area */}
-          {hasNested && level < 2 && (
-            <Box
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "2px",
-                justifyContent: "center",
-                alignItems: "center",
-                width: "100%",
-                marginTop: "auto",
-              }}
-            >
-              {pkg
-                .dependencies!.sort((a, b) => b.size - a.size)
-                .slice(0, level === 0 ? 6 : 3)
-                .map(nestedDep => (
-                  <Box
-                    key={nestedDep.name}
-                    style={{
-                      minWidth: "24px",
-                      maxWidth: "48px",
-                      height: "20px",
-                      backgroundColor: getEnhancedBoxColor(
-                        nestedDep.size,
-                        level + 1,
-                        getHueForLevel(level + 1)
-                      ),
-                      borderRadius: "2px",
-                      border: "1px solid rgba(255,255,255,0.4)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flex: "1",
-                    }}
-                  >
-                    <Text
-                      size="xs"
-                      c="white"
-                      fw={500}
-                      style={{
-                        textShadow: "1px 1px 1px rgba(0,0,0,0.8)",
-                        fontSize: "8px",
-                        lineHeight: 1,
-                      }}
-                      lineClamp={1}
-                    >
-                      {nestedDep.name.slice(0, 4)}
-                    </Text>
-                  </Box>
-                ))}
-              {pkg.dependencies!.length > (level === 0 ? 6 : 3) && (
-                <Badge
-                  size="xs"
-                  variant="filled"
-                  color="dark"
-                  style={{
-                    fontSize: "7px",
-                    height: "14px",
-                    minWidth: "18px",
-                    opacity: 0.8,
-                  }}
-                >
-                  +{pkg.dependencies!.length - (level === 0 ? 6 : 3)}
-                </Badge>
-              )}
-            </Box>
-          )}
-
-          {/* Level indicator */}
-          <Badge
-            size="xs"
-            variant="filled"
-            color="dark"
-            style={{
-              position: "absolute",
-              top: "2px",
-              right: "2px",
-              fontSize: "7px",
-              minWidth: "14px",
-              height: "14px",
-              opacity: 0.7,
-            }}
-          >
-            L{level}
-          </Badge>
-        </Box>
-      </Tooltip>
-    );
-  };
-
-  return (
-    <Box>
-      <Text size="sm" fw={600} mb="xs" ta="center">
-        {title}
-      </Text>
-      <Text size="xs" c="dimmed" mb="md" ta="center">
-        Enhanced treemap showing nested dependencies (hover for details)
-      </Text>
-
-      {/* Legend */}
-      <Group justify="center" mb="sm" gap="md">
-        <Group gap="xs">
-          <Box
-            w={12}
-            h={12}
-            style={{ background: getEnhancedBoxColor(50000, 0, 210), borderRadius: "2px" }}
-          />
-          <Text size="xs">Level 0</Text>
-        </Group>
-        <Group gap="xs">
-          <Box
-            w={12}
-            h={12}
-            style={{ background: getEnhancedBoxColor(50000, 1, 142), borderRadius: "2px" }}
-          />
-          <Text size="xs">Level 1</Text>
-        </Group>
-      </Group>
-
-      <Box
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "0px",
-          border: "1px solid var(--mantine-color-gray-3)",
-          minHeight: "200px",
-          backgroundColor: "var(--mantine-color-gray-0)",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-        }}
-      >
-        {packagesWithNestedSizes
-          .sort((a, b) => b.totalSize - a.totalSize)
-          .map(pkg => renderNestedTreeMapBox(pkg, 0))}
-      </Box>
-    </Box>
-  );
-};
-
-const NestedTreeMap = ({ packageInfo }: { packageInfo: PackageInfo }) => {
-  if (!packageInfo.dependencies || packageInfo.dependencies.length === 0) return null;
-
-  const mainPackageSize = packageInfo.size;
-  const dependenciesSize = packageInfo.dependencies.reduce((sum, dep) => sum + dep.size, 0);
-  const totalSize = mainPackageSize + dependenciesSize;
-
-  return (
-    <Card p="md">
-      <Text size="lg" fw={600} mb="md">
-        Bundle Size Visualization
-      </Text>
-
-      <Box style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {/* Main package box */}
-        <Box>
-          <Text size="sm" fw={600} mb="xs" ta="center">
-            {packageInfo.name} (Main Package)
-          </Text>
-          <Tooltip
-            label={
-              <Stack gap="xs">
-                <Text size="sm" fw={600}>
-                  {packageInfo.name}
-                </Text>
-                <Text size="xs">v{packageInfo.version}</Text>
-                <Text size="xs">Size: {formatBytes(packageInfo.size)}</Text>
-                <Text size="xs">Gzipped: {formatBytes(packageInfo.gzip)}</Text>
-                <Text size="xs">{((packageInfo.size / totalSize) * 100).toFixed(1)}% of total</Text>
-              </Stack>
-            }
-          >
-            <Box
-              style={{
-                width: "100%",
-                height: "60px",
-                backgroundColor: "var(--mantine-color-blue-6)",
-                border: "2px solid var(--mantine-color-blue-8)",
-                borderRadius: "8px",
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                cursor: "pointer",
-              }}
-            >
-              <Stack gap="xs" align="center">
-                <Text
-                  size="sm"
-                  fw={700}
-                  c="white"
-                  style={{ textShadow: "1px 1px 2px rgba(0,0,0,0.7)" }}
-                >
-                  {packageInfo.name}
-                </Text>
-                <Text size="xs" c="white" style={{ textShadow: "1px 1px 2px rgba(0,0,0,0.7)" }}>
-                  {formatBytes(packageInfo.size)} (
-                  {((packageInfo.size / totalSize) * 100).toFixed(1)}%)
-                </Text>
-              </Stack>
-            </Box>
-          </Tooltip>
-        </Box>
-
-        {/* Dependencies treemap */}
-        <DependencyTreeMap packages={packageInfo.dependencies} title="Dependencies" />
-
-        {/* Size breakdown */}
-        <SimpleGrid cols={3} spacing="md">
-          <Flex direction="column" align="center" ta="center">
-            <Text size="xs" c="dimmed" mb="xs">
-              Main Package
-            </Text>
-            <Badge size="lg" color="blue">
-              {formatBytes(packageInfo.size)}
-            </Badge>
-            <Text size="xs" c="dimmed" mt="xs">
-              {((packageInfo.size / totalSize) * 100).toFixed(1)}%
-            </Text>
-          </Flex>
-          <Flex direction="column" align="center" ta="center">
-            <Text size="xs" c="dimmed" mb="xs">
-              Dependencies
-            </Text>
-            <Badge size="lg" color="orange">
-              {formatBytes(dependenciesSize)}
-            </Badge>
-            <Text size="xs" c="dimmed" mt="xs">
-              {((dependenciesSize / totalSize) * 100).toFixed(1)}%
-            </Text>
-          </Flex>
-          <Flex direction="column" align="center" ta="center">
-            <Text size="xs" c="dimmed" mb="xs">
-              Total Bundle
-            </Text>
-            <Badge size="lg" color={getSizeColor(totalSize)}>
-              {formatBytes(totalSize)}
-            </Badge>
-            <Text size="xs" c="dimmed" mt="xs">
-              100%
-            </Text>
-          </Flex>
-        </SimpleGrid>
-      </Box>
-    </Card>
-  );
-};
-
-const DependencyTreeView = ({
-  dependencies,
-  level = 0,
-}: {
-  dependencies: DependencyInfo[];
-  level?: number;
-}) => {
-  if (!dependencies || dependencies.length === 0) {
-    return null;
-  }
-
-  const getLevelColor = (level: number): string => {
-    const colors = ["blue", "green", "orange", "red", "purple"];
-    return colors[Math.min(level, colors.length - 1)];
-  };
-
-  const calculateTotalSize = (pkg: DependencyInfo): number => {
-    let total = pkg.size;
-    if (pkg.dependencies) {
-      total += pkg.dependencies.reduce((sum, dep) => sum + calculateTotalSize(dep), 0);
-    }
-    return total;
-  };
-
-  return (
-    <Stack gap="xs" style={{ marginLeft: level * 20 }}>
-      {dependencies
-        .sort((a, b) => calculateTotalSize(b) - calculateTotalSize(a))
-        .map(dep => {
-          const totalSize = calculateTotalSize(dep);
-          const hasNested = dep.dependencies && dep.dependencies.length > 0;
-          const levelColor = getLevelColor(level);
-
-          return (
-            <Box key={`${dep.name}-${level}`}>
-              <Group
-                justify="space-between"
-                p="md"
-                style={{
-                  borderRadius: "8px",
-                  backgroundColor:
-                    level % 2 === 0
-                      ? "var(--mantine-color-gray-0)"
-                      : `var(--mantine-color-${levelColor}-0)`,
-                  borderLeft: `4px solid var(--mantine-color-${levelColor}-5)`,
-                  border: `1px solid var(--mantine-color-${levelColor}-2)`,
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
-                  transition: "all 0.2s ease",
-                  color: "var(--mantine-color-gray-9)",
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.transform = "translateX(4px)";
-                  e.currentTarget.style.boxShadow = "0 2px 6px rgba(0,0,0,0.15)";
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.transform = "translateX(0px)";
-                  e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,0,0,0.1)";
-                }}
-              >
-                <Box style={{ flex: 1 }}>
-                  <Group gap="sm" mb="xs">
-                    <Text size="sm" fw={level === 0 ? 700 : 600}>
-                      {dep.name}
-                    </Text>
-                    <Badge size="xs" variant="light" color={levelColor}>
-                      v{dep.version}
-                    </Badge>
-                    <Badge size="xs" variant="outline" color="gray">
-                      L{level}
-                    </Badge>
-                    {hasNested && (
-                      <Badge size="xs" variant="dot" color={levelColor}>
-                        +{dep.dependencies!.length} deps
-                      </Badge>
-                    )}
-                  </Group>
-
-                  <Group gap="md">
-                    <Group gap="xs">
-                      <Text size="xs" c="dimmed">
-                        Direct:
-                      </Text>
-                      <Badge size="sm" color={getSizeColor(dep.size)}>
-                        {formatBytes(dep.size)}
-                      </Badge>
-                    </Group>
-                    {hasNested && (
-                      <Group gap="xs">
-                        <Text size="xs" c="dimmed">
-                          Total:
-                        </Text>
-                        <Badge size="sm" variant="light" color={getSizeColor(totalSize)}>
-                          {formatBytes(totalSize)}
-                        </Badge>
-                      </Group>
-                    )}
-                    <Group gap="xs">
-                      <Text size="xs" c="dimmed">
-                        Gzipped:
-                      </Text>
-                      <Badge size="sm" variant="outline" color={getSizeColor(dep.gzip)}>
-                        {formatBytes(dep.gzip)}
-                      </Badge>
-                    </Group>
-                  </Group>
-                </Box>
-              </Group>
-
-              {hasNested && level < 3 && (
-                <Box mt="xs">
-                  <DependencyTreeView dependencies={dep.dependencies!} level={level + 1} />
-                </Box>
-              )}
-
-              {hasNested && level >= 3 && (
-                <Box mt="xs" ml="md">
-                  <Text size="xs" c="dimmed" fs="italic">
-                    ... {dep.dependencies!.length} more nested dependencies (max depth reached)
-                  </Text>
-                </Box>
-              )}
-            </Box>
-          );
-        })}
-    </Stack>
-  );
-};
+/** npm stores repositories as git+ssh and similar. Browsers want plain https. */
+function webUrl(repository?: string): string | undefined {
+  const url = repository
+    ?.replace(/^git\+/, "")
+    .replace(/^ssh:\/\/git@/, "https://")
+    .replace(/^git:/, "https:")
+    .replace(/\.git$/, "");
+  return url?.startsWith("http") ? url : undefined;
+}
 
 export default function Bundlephobia() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -686,7 +179,7 @@ export default function Bundlephobia() {
       const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(packageName)}`);
 
       if (!response.ok) {
-        throw new Error(`Package "${packageName}" not found`);
+        throw new Error(`npm has no package called ${packageName}. Check the spelling.`);
       }
 
       const data = await response.json();
@@ -756,11 +249,7 @@ export default function Bundlephobia() {
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) {
-      notifications.show({
-        title: "Invalid Input",
-        message: "Please enter a package name",
-        color: "red",
-      });
+      setError("Enter a package name first.");
       return;
     }
 
@@ -772,266 +261,160 @@ export default function Bundlephobia() {
 
       if (packageInfo) {
         setCurrentPackage(packageInfo);
-        notifications.show({
-          title: "Package Analyzed",
-          message: `${packageInfo.name} has been analyzed successfully`,
-          color: "green",
-          icon: <BsCheck />,
-        });
-        setSearchQuery("");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch package information");
-      notifications.show({
-        title: "Error",
-        message: err instanceof Error ? err.message : "Failed to fetch package information",
-        color: "red",
-      });
     } finally {
       setLoading(false);
     }
   };
 
-  const clearAnalysis = () => {
-    setCurrentPackage(null);
-    setError(null);
-  };
-
-  const copyInstallCommand = (packageName: string) => {
-    return `npm install ${packageName}`;
-  };
-
-  const calculateTotalSize = (pkg: PackageInfo): number => {
-    const calculateDepsSize = (deps?: DependencyInfo[]): number => {
-      if (!deps) return 0;
-      return deps.reduce((sum, dep) => {
-        return sum + dep.size + calculateDepsSize(dep.dependencies);
-      }, 0);
-    };
-    return pkg.size + calculateDepsSize(pkg.dependencies);
-  };
+  const rows = useMemo(() => toRows(currentPackage?.dependencies ?? []), [currentPackage]);
+  const depsSize = (currentPackage?.dependencies ?? []).reduce((sum, d) => sum + withNested(d), 0);
+  const total = (currentPackage?.size ?? 0) + depsSize;
+  const share = (size: number) => `${Math.max(1, (size / total) * 100)}%`;
+  const source = webUrl(currentPackage?.repository);
 
   return (
-    <Stack className="overflow-padding" gap="lg" style={{ overflow: "scroll" }}>
-      <Group gap="sm" align="end">
+    <Workspace>
+      <Group gap={8} align="flex-end" wrap="nowrap">
         <TextInput
           flex={1}
-          placeholder="Enter package name (e.g., lodash, react, axios)"
-          description="Name of the npm package"
+          label="npm package"
+          placeholder="date-fns"
           value={searchQuery}
           onChange={e => setSearchQuery(e.currentTarget.value)}
           onKeyDown={e => e.key === "Enter" && handleSearch()}
-          leftSection={<BsSearch />}
-          label="Package Name"
+          styles={{ input: { fontFamily: "var(--mono)" } }}
         />
-        <Select
-          label="Analysis Depth"
-          description="How deep to analyze dependencies"
+        <NativeSelect
+          label="Look into"
           value={maxDepth.toString()}
-          onChange={value => setMaxDepth(parseInt(value || "2"))}
+          onChange={e => setMaxDepth(parseInt(e.currentTarget.value))}
           data={[
-            { value: "1", label: "1 Level (Direct only)" },
-            { value: "2", label: "2 Levels (+ Sub-deps)" },
+            { value: "1", label: "Direct dependencies" },
+            { value: "2", label: "Their dependencies too" },
           ]}
-          w={200}
+          w={210}
         />
-        <Button onClick={handleSearch} loading={loading} variant="light" leftSection={<BsSearch />}>
-          Analyze
+        <Button onClick={handleSearch} loading={loading}>
+          Check size
         </Button>
-        {currentPackage && (
-          <Button variant="outline" color="red" onClick={clearAnalysis} leftSection={<BsTrash />}>
-            Clear
-          </Button>
-        )}
       </Group>
-      {loading && (
-        <Text size="sm" c="dimmed" mt="xs">
-          Fetching package info and building dependency tree (depth: {maxDepth})...
-        </Text>
-      )}
-      <Text size="xs" c="orange">
-        ⚠️ Bundle sizes are estimates based on package metadata and may not reflect actual
-        minified/gzipped sizes.
-      </Text>
-
-      {/* Search Section */}
-
-      {/* Error Alert */}
-      {error && (
-        <Alert color="red" title="Error">
-          {error}
-        </Alert>
-      )}
-
-      {/* Package Analysis */}
-      {currentPackage && (
-        <Stack gap="lg">
-          {/* Main Package Info */}
-          <Card p="md">
-            <Group justify="space-between" mb="md">
-              <div>
-                <Text size="xl" fw={700} mb="xs">
-                  {currentPackage.name}
-                </Text>
-                <Text size="sm" c="dimmed">
-                  v{currentPackage.version} • {currentPackage.license}
-                </Text>
-              </div>
-              <Group gap="xs">
-                <CopyButton value={copyInstallCommand(currentPackage.name)}>
-                  {({ copied, copy }) => (
-                    <Tooltip label={copied ? "Copied!" : "Copy install command"}>
-                      <ActionIcon variant="subtle" onClick={copy} color={copied ? "green" : "gray"}>
-                        {copied ? <BsCheck /> : <BsCopy />}
-                      </ActionIcon>
-                    </Tooltip>
-                  )}
-                </CopyButton>
-
-                {currentPackage.repository && (
-                  <Tooltip label="View on GitHub">
-                    <ActionIcon
-                      variant="subtle"
-                      component="a"
-                      href={currentPackage.repository}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <BsGithub />
-                    </ActionIcon>
-                  </Tooltip>
-                )}
-
-                <Tooltip label="View on npm">
-                  <ActionIcon
-                    variant="subtle"
-                    component="a"
-                    href={`https://www.npmjs.com/package/${currentPackage.name}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <BsDownload />
-                  </ActionIcon>
-                </Tooltip>
-              </Group>
-            </Group>
-
-            {currentPackage.description && (
-              <Text size="sm" c="dimmed" mb="md" lineClamp={2}>
+      {error || !currentPackage ? (
+        <Split columns="minmax(0, 1fr)">
+          <Empty icon={<BsBoxSeam />}>
+            {error ? (
+              <Text span inherit c="red.3" role="alert">
+                {error}
+              </Text>
+            ) : loading ? (
+              "Reading the package and its dependencies from npm."
+            ) : (
+              "Enter a package to see about how much it adds to your bundle, and which dependencies weigh the most."
+            )}
+          </Empty>
+        </Split>
+      ) : (
+        <Split columns={SETTINGS_COLUMNS}>
+          <Pane
+            label="Package"
+            padded
+            action={
+              <CopyButton
+                value={`npm install ${currentPackage.name}`}
+                variant="light"
+                fullWidth={false}
+                label="Copy install command"
+              />
+            }
+            footer="Estimated from the published files, not a real build."
+          >
+            <div>
+              <Text fz={24} fw={660} lh={1.2} style={{ overflowWrap: "anywhere" }}>
+                {currentPackage.name}
+              </Text>
+              <Text size="sm" c="dimmed" mt={6}>
                 {currentPackage.description}
               </Text>
-            )}
-
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md" mb="md">
+            </div>
+            <dl className={classes.sizes}>
               <div>
-                <Text size="sm" fw={500} mb="xs">
-                  Est. Bundle Size
-                </Text>
-                <Badge size="lg" color={getSizeColor(currentPackage.size)}>
-                  {formatBytes(currentPackage.size)}
-                </Badge>
-                <Progress
-                  value={Math.min((currentPackage.size / 1000000) * 100, 100)}
-                  color={getSizeColor(currentPackage.size)}
-                  size="sm"
-                  mt="xs"
-                />
+                <dt>
+                  {currentPackage.dependencyCount > 15
+                    ? "With dependencies, at least"
+                    : "With dependencies"}
+                </dt>
+                <dd>{formatBytes(total)}</dd>
               </div>
-
               <div>
-                <Text size="sm" fw={500} mb="xs">
-                  Est. Gzipped
-                </Text>
-                <Badge size="lg" color={getSizeColor(currentPackage.gzip)}>
-                  {formatBytes(currentPackage.gzip)}
-                </Badge>
-                <Progress
-                  value={Math.min((currentPackage.gzip / 300000) * 100, 100)}
-                  color={getSizeColor(currentPackage.gzip)}
-                  size="sm"
-                  mt="xs"
-                />
+                <dt>On its own, gzipped</dt>
+                <dd>{formatBytes(currentPackage.gzip)}</dd>
               </div>
-
-              <div>
-                <Text size="sm" fw={500} mb="xs">
-                  Total with Deps
-                </Text>
-                <Badge size="lg" color={getSizeColor(calculateTotalSize(currentPackage))}>
-                  {formatBytes(calculateTotalSize(currentPackage))}
-                </Badge>
-              </div>
-
-              <div>
-                <Text size="sm" fw={500} mb="xs">
-                  Dependencies
-                </Text>
-                <Badge size="lg" variant="light">
-                  {currentPackage.dependencyCount}
-                </Badge>
-              </div>
-            </SimpleGrid>
-
-            {/* Package Features */}
-            <Group gap="xs" mb="md">
-              {currentPackage.hasJSModule && (
-                <Badge size="sm" variant="light" color="green">
-                  ES Module
-                </Badge>
+            </dl>
+            <div>
+              <ResultRow copy={false} label="Version" value={currentPackage.version} />
+              <ResultRow copy={false} label="License" value={currentPackage.license ?? "Unknown"} />
+              <ResultRow
+                copy={false}
+                label="ES module"
+                value={currentPackage.hasJSModule ? "Yes" : "No"}
+              />
+              <ResultRow
+                copy={false}
+                label="Side effects"
+                value={currentPackage.hasSideEffects ? "Not ruled out" : "None"}
+              />
+            </div>
+            <Group gap={8}>
+              <Button
+                size="xs"
+                variant="light"
+                onClick={() => openExternal(`https://www.npmjs.com/package/${currentPackage.name}`)}
+              >
+                Open on npm
+              </Button>
+              {source && (
+                <Button size="xs" variant="light" onClick={() => openExternal(source)}>
+                  Open source code
+                </Button>
               )}
-              {currentPackage.hasJSNext && (
-                <Badge size="sm" variant="light" color="blue">
-                  JS Next
-                </Badge>
-              )}
-              {!currentPackage.hasSideEffects && (
-                <Badge size="sm" variant="light" color="green">
-                  Tree-shakable
-                </Badge>
+              {currentPackage.homepage && (
+                <Button
+                  size="xs"
+                  variant="light"
+                  onClick={() => openExternal(currentPackage.homepage!)}
+                >
+                  Open website
+                </Button>
               )}
             </Group>
-
-            {/* Keywords */}
-            {currentPackage.keywords && currentPackage.keywords.length > 0 && (
-              <div>
-                <Text size="sm" fw={500} mb="xs">
-                  Keywords:
-                </Text>
-                <Group gap="xs">
-                  {currentPackage.keywords.slice(0, 5).map(keyword => (
-                    <Badge key={keyword} size="xs" variant="outline">
-                      {keyword}
-                    </Badge>
-                  ))}
-                  {currentPackage.keywords.length > 5 && (
-                    <Badge size="xs" variant="outline" c="dimmed">
-                      +{currentPackage.keywords.length - 5} more
-                    </Badge>
-                  )}
-                </Group>
-              </div>
-            )}
-          </Card>
-
-          {/* Bundle Size Visualization */}
-          <NestedTreeMap packageInfo={currentPackage} />
-
-          {/* Dependency Visualization */}
-          {currentPackage.dependencies && currentPackage.dependencies.length > 0 && (
-            <Card p="md">
-              <Group justify="space-between" mb="md">
-                <Text size="lg" fw={600}>
-                  Dependencies ({currentPackage.dependencies.length} direct)
-                </Text>
-              </Group>
-
-              <Box style={{ maxHeight: "600px", overflowY: "auto" }}>
-                <DependencyTreeView dependencies={currentPackage.dependencies} />
-              </Box>
-            </Card>
-          )}
-        </Stack>
+          </Pane>
+          <Pane
+            label="What takes up the space"
+            footer={`${currentPackage.dependencyCount} direct ${
+              currentPackage.dependencyCount === 1 ? "dependency" : "dependencies"
+            }${currentPackage.dependencyCount > 15 ? ", first 15 checked" : ""}`}
+          >
+            <ol className={classes.weights}>
+              <li data-main>
+                <span>{currentPackage.name}</span>
+                <span>{formatBytes(currentPackage.size)}</span>
+                <i style={{ width: share(currentPackage.size) }} />
+              </li>
+              {rows.map(({ key, dep, depth, total: size }) => (
+                <li key={key} style={{ "--depth": depth } as React.CSSProperties}>
+                  <span>
+                    {dep.name} <small>{dep.version}</small>
+                  </span>
+                  <span>{formatBytes(size)}</span>
+                  <i style={{ width: share(size) }} />
+                </li>
+              ))}
+            </ol>
+          </Pane>
+        </Split>
       )}
-    </Stack>
+    </Workspace>
   );
 }

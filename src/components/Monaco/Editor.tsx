@@ -1,6 +1,6 @@
 import Editor, { DiffEditor, DiffOnMount, EditorProps, OnMount } from "@monaco-editor/react";
 import { editor } from "monaco-editor";
-import { defaultMonacoTheme, monacoOnMountHandler, setMonacoTheme } from "./utils";
+import { defineDevboxTheme, DEVBOX_THEME, monacoOnMountHandler } from "./utils";
 
 type MonacoEditorProps = {
   value?: string;
@@ -19,6 +19,22 @@ type MonacoEditorProps = {
     originalLanguage: string;
   };
 } & EditorProps;
+
+/** Shared by every editor in the app, so they all read the same. */
+export const EDITOR_OPTIONS: editor.IEditorOptions & editor.IGlobalEditorOptions = {
+  fontFamily: '"JetBrains Mono Variable", Menlo, monospace',
+  fontSize: 13,
+  lineHeight: 21,
+  padding: { top: 12, bottom: 12 },
+  scrollBeyondLastLine: false,
+  automaticLayout: true,
+  smoothScrolling: true,
+  minimap: { enabled: false },
+  lineNumbersMinChars: 3,
+  renderLineHighlight: "line",
+  overviewRulerLanes: 0,
+  scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8 },
+};
 
 export const MonacoEditor = ({
   value,
@@ -39,8 +55,6 @@ export const MonacoEditor = ({
       noSyntaxValidation: true,
     });
 
-    setMonacoTheme(monaco, defaultMonacoTheme);
-
     if (onDiffEditorMounted) {
       onDiffEditorMounted(editor, monaco);
     }
@@ -55,7 +69,16 @@ export const MonacoEditor = ({
   };
 
   if (mode === "diff") {
-    return <DiffEditor {...diffProps} onMount={diffOnMount} options={{ ...extraOptions }} />;
+    return (
+      <DiffEditor
+        {...diffProps}
+        theme={DEVBOX_THEME}
+        beforeMount={defineDevboxTheme}
+        onMount={diffOnMount}
+        loading={null}
+        options={{ ...EDITOR_OPTIONS, ...extraOptions }}
+      />
+    );
   }
 
   return (
@@ -65,19 +88,11 @@ export const MonacoEditor = ({
       height={height}
       width={width}
       onChange={setValue}
+      theme={DEVBOX_THEME}
+      beforeMount={defineDevboxTheme}
       onMount={onMount}
-      options={{
-        fontSize: 12,
-        scrollBeyondLastLine: false,
-        automaticLayout: true,
-        smoothScrolling: true,
-        wordWrap: "on",
-        minimap: {
-          enabled: false,
-        },
-        lineNumbersMinChars: 3,
-        ...extraOptions,
-      }}
+      loading={null}
+      options={{ ...EDITOR_OPTIONS, wordWrap: "on", ...extraOptions }}
       {...rest}
     />
   );

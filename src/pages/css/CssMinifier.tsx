@@ -1,4 +1,5 @@
-import { Badge, Box, Group, SegmentedControl, Stack } from "@mantine/core";
+import { Pane, Split, Workspace, formatBytes, textFacts } from "@/components/Pane";
+import { Group, SegmentedControl } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CopyButton } from "@/components/CopyButton";
@@ -6,9 +7,10 @@ import { MonacoEditor } from "@/components/Monaco/Editor";
 import { minify as cssMinify } from "csso";
 import * as prettier from "prettier";
 import postcss from "prettier/plugins/postcss";
+import { SAMPLE_CSS } from "./sample";
 
 export default function CSSMinifier() {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(SAMPLE_CSS);
   const [output, setOutput] = useState("");
   const [execMode, setExecMode] = useState("minify");
 
@@ -52,7 +54,7 @@ export default function CSSMinifier() {
   }, [execMode, input, minifyCSSInput, formatCSS]);
 
   return (
-    <Stack className="overflow-padding" h="100%">
+    <Workspace>
       <Group gap="xs" dir="row" justify="space-between">
         <Group>
           <SegmentedControl
@@ -64,42 +66,22 @@ export default function CSSMinifier() {
               { label: "Beautify", value: "beautify" },
             ]}
           />
-          <Badge variant="light">Gzip≈ {gzipSize} B</Badge>
         </Group>
-        <CopyButton
-          fullWidth={false}
-          size="xs"
-          variant="light"
-          value={output}
-          label="Copy Output"
-        />
       </Group>
-      <Group wrap="nowrap" grow style={{ height: "100%", width: "100%" }}>
-        <Box
-          h="100%"
-          w="100%"
-          flex={1}
-          style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}
+      <Split>
+        <Pane label="Source" footer={textFacts(input)}>
+          <MonacoEditor value={input} language="css" setValue={e => setInput(e || "")} />
+        </Pane>
+        <Pane
+          label="Result"
+          footer={
+            (output && `${textFacts(output)}, about ${formatBytes(gzipSize)} with gzip`) || "Empty"
+          }
+          action={<CopyButton fullWidth={false} value={output} label="Copy result" />}
         >
-          <MonacoEditor
-            value={input}
-            language="css"
-            setValue={e => setInput(e || "")}
-            extraOptions={{ automaticLayout: true }}
-          />
-        </Box>
-        <Box
-          h="100%"
-          flex={1}
-          style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}
-        >
-          <MonacoEditor
-            value={output}
-            language="css"
-            extraOptions={{ readOnly: true, automaticLayout: true }}
-          />
-        </Box>
-      </Group>
-    </Stack>
+          <MonacoEditor value={output} language="css" extraOptions={{ readOnly: true }} />
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

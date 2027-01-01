@@ -6,6 +6,8 @@ export interface JsonSchema {
   items?: JsonSchema;
   enum?: any[];
   format?: string;
+  /** A faker.js method, such as "internet.email". */
+  faker?: string;
   examples?: any[];
 }
 
@@ -148,8 +150,19 @@ export function buildObject(fields: FieldConfig[]): any {
   return obj;
 }
 
+/** Runs the faker.js method a schema names. Undefined when there is no such method. */
+function fromHint(hint?: string): any {
+  const [, group, method] = hint?.match(/^([a-z]+)\.([a-zA-Z]+)$/i) ?? [];
+  if (!group || method === "constructor") return undefined;
+  const source = (faker as any)[group];
+  const value = typeof source?.[method] === "function" ? source[method]() : undefined;
+  return value instanceof Date ? value.toISOString() : value;
+}
+
 export function generateFromSchema(schema: JsonSchema): any {
   if (!schema) return null;
+  const hinted = fromHint(schema.faker);
+  if (hinted !== undefined) return hinted;
   if (schema.enum) return faker.helpers.arrayElement(schema.enum);
   switch (schema.type) {
     case "object": {

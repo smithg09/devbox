@@ -27,24 +27,22 @@
 
 ## Installation
 
-Download the latest release for your platform from the [releases page](https://github.com/smithg09/devbox/releases).
+Open the [latest release](https://github.com/smithg09/devbox/releases/latest) and pick the file for your computer:
 
-Quick downloads (choose the asset that matches your OS and CPU):
+| Computer               | File                             |
+| ---------------------- | -------------------------------- |
+| Mac with Apple silicon | `Devbox_<version>_aarch64.dmg`   |
+| Mac with Intel         | `Devbox_<version>_x64.dmg`       |
+| Windows, 64-bit        | `Devbox_<version>_x64-setup.exe` |
+| Linux, 64-bit          | `.AppImage`, `.deb` or `.rpm`    |
 
-- macOS — Apple Silicon (aarch64): [Devbox_1.0.0_aarch64.dmg](https://github.com/smithg09/devbox/releases/latest/download/Devbox_1.0.0_aarch64.dmg)
-  - Note: If macOS reports the app as “damaged” or prevents opening, remove the quarantine attribute and try again:
+If macOS says the app is damaged or won't open it, remove the quarantine attribute and try again:
 
-    ```bash
-    xattr -r -c /Applications/Devbox.app
-    ```
+```bash
+xattr -r -c /Applications/Devbox.app
+```
 
-    If Gatekeeper still blocks the app, Control‑click the app icon and choose “Open” to allow it.
-
-- macOS — Intel (x64): [Devbox_1.0.0_x64.dmg](https://github.com/smithg09/devbox/releases/latest/download/Devbox_1.0.0_x64.dmg)
-
-- Windows — EXE installer (x64): [Devbox_1.0.0_x64-setup.exe](https://github.com/smithg09/devbox/releases/latest/download/Devbox_1.0.0_x64-setup.exe)
-
-For more binaries open the full [Releases page](https://github.com/smithg09/devbox/releases) and choose the asset that matches your OS/architecture.
+If it is still blocked, Control-click the app icon and choose Open.
 
 After installing, launch Devbox and start using tools immediately—no sign‑in, anonymous usage counts stored locally.
 
@@ -53,9 +51,9 @@ After installing, launch Devbox and start using tools immediately—no sign‑in
 #### Network
 
 - GraphiQL – Explore schemas, run queries, debug responses
-- REST Client – Compose & send HTTP requests
+- REST Client – Send HTTP requests with auth, forms and files, paste or copy curl
 - HAR Viewer – Inspect performance waterfalls & request details
-- DNS Lookup – Query records across resolvers
+- DNS Lookup – Get all records of a domain at once, or the host name of an IP address
 - Webhook Inspector – Spin up a local endpoint, log incoming payloads in real time (desktop)
 - CORS Debugger – Paste request + response headers, get plain-English CORS failure explanation + exact fix
 - SSE Debugger – Connect to any SSE endpoint, watch the stream live with filtering and search
@@ -66,7 +64,7 @@ After installing, launch Devbox and start using tools immediately—no sign‑in
 - HMAC Generator – Compute signatures (Web Crypto)
 - Certificate Decoder – Parse X.509 certificates / CSRs
 - Hashing Text – Compute hashes for input text
-- SSH Keys – Generate & validate SSH key pairs
+- SSH Keys – Generate Ed25519 and RSA key pairs, with an optional passphrase
 
 #### Utilities
 
@@ -109,7 +107,7 @@ After installing, launch Devbox and start using tools immediately—no sign‑in
 
 #### AI Tooling
 
-- MCP Server Tester – Connect to any MCP server, browse tools, fire calls, inspect responses
+- MCP Server Tester – Connect to an MCP server, sign in with OAuth or a token, call its tools and open MCP Apps
 - llms.txt Generator – From URLs, sitemaps, or raw content, generate structured llms.txt / llms-full.txt
 - Chunking Playground – Paste a doc, pick a strategy (fixed/sentence/recursive/semantic), preview chunks + token counts
 - Prompt Version Manager – Save named prompt versions locally, run against a model, track and compare outputs

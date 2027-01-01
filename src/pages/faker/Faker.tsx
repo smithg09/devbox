@@ -1,43 +1,29 @@
 import { MonacoEditor } from "@/components/Monaco/Editor";
 import { settingsStore } from "@/utils/store";
 import { faker } from "@faker-js/faker";
+import { CopyButton } from "@/components/CopyButton";
+import { Empty, Pane, Split, Status, textFacts, Workspace } from "@/components/Pane";
 import {
   ActionIcon,
-  Alert,
-  Badge,
-  Box,
   Button,
+  Checkbox,
   Group,
+  Menu,
   NumberInput,
-  Paper,
   SegmentedControl,
   Select,
-  Stack,
-  Tabs,
-  Text,
   TextInput,
   Tooltip,
 } from "@mantine/core";
 import { useInputState } from "@mantine/hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  BsArrowsMove,
-  BsBraces,
-  BsChevronDown,
-  BsChevronRight,
-  BsDownload,
-  BsEye,
-  BsEyeSlash,
-  BsFiles,
-  BsPlayFill,
-  BsTrash,
-  BsWrench,
-} from "react-icons/bs";
+import { BsGripVertical, BsThreeDots } from "react-icons/bs";
+import classes from "./faker.module.css";
 
 import { buildObject, FieldConfig, generateFromSchema, JsonSchema, primitiveTypes } from "./utils";
 
 export default function FakerTool() {
-  const [activeTab, setActiveTab] = useState<string | null>("builder");
+  const [activeTab, setActiveTab] = useState("builder");
   const [count, setCount] = useInputState<number>(5);
   const [jsonSchema, setJsonSchema] = useState<string>(`{
   "type": "object",
@@ -546,7 +532,6 @@ export default function FakerTool() {
         data = Array.from({ length: count }, () => buildObject(fields));
       }
       setOutput(mode === "pretty" ? JSON.stringify(data, null, 2) : JSON.stringify(data));
-      setActiveTab("output");
     } catch (e: any) {
       setOutput(`/* Error: ${e.message} */`);
     }
@@ -614,25 +599,6 @@ export default function FakerTool() {
   }, [jsonSchema]);
 
   // Style helpers
-  const typeColors: Record<string, string> = {
-    string: "blue",
-    number: "orange",
-    boolean: "grape",
-    uuid: "teal",
-    date: "cyan",
-    email: "pink",
-    firstName: "green",
-    lastName: "green",
-    fullName: "green",
-    jobTitle: "violet",
-    phone: "lime",
-    streetAddress: "indigo",
-    city: "indigo",
-    country: "indigo",
-    ip: "yellow",
-    url: "yellow",
-    object: "violet",
-  };
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [previewOpen, setPreviewOpen] = useState<Record<string, boolean>>({});
@@ -658,145 +624,101 @@ export default function FakerTool() {
     );
 
     return (
-      <Paper
-        withBorder
-        shadow={depth === 0 ? "xs" : "0"}
-        p={depth === 0 ? "sm" : "xs"}
-        radius="md"
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          borderLeft: depth ? "2px solid var(--mantine-color-dark-4)" : undefined,
-        }}
-      >
-        <Stack gap={6}>
-          <Group wrap="nowrap" align="flex-end" gap="xs" justify="space-between">
-            <Group gap={4} wrap="nowrap" style={{ flex: 1 }} align="flex-end">
-              {isObject && (
-                <ActionIcon
-                  size="md"
-                  variant="subtle"
-                  style={{ alignSelf: "center" }}
-                  onClick={() => setCollapsed(c => ({ ...c, [field.id]: !c[field.id] }))}
-                >
-                  {isCollapsed ? <BsChevronRight size={14} /> : <BsChevronDown size={14} />}
-                </ActionIcon>
-              )}
-              {depth === 0 && (
-                <ActionIcon
-                  size="md"
-                  variant="subtle"
-                  aria-label="drag-handle"
-                  style={{ cursor: dragState ? "grabbing" : "grab", alignSelf: "center" }}
-                  onMouseDown={e => startDrag(field.id, e)}
-                >
-                  <BsArrowsMove size={14} />
-                </ActionIcon>
-              )}
-              <TextInput
-                style={{ flex: 1 }}
-                label={depth === 0 ? "Name" : undefined}
-                value={localName}
-                size="xs"
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLocalName(e.target.value)}
-                onBlur={() => {
-                  if (localName !== field.name) updateField(field.id, { name: localName });
-                }}
-              />
-              <Select
-                style={{ width: 140 }}
-                label={depth === 0 ? "Type" : undefined}
-                value={field.type}
-                data={primitiveTypes}
-                size="xs"
-                onChange={v => updateField(field.id, { type: v || "string" })}
-              />
-              <Badge variant="light" color={typeColors[field.type] || "gray"} tt="none" mb={6}>
-                {field.type}
-              </Badge>
-            </Group>
-            <Group gap={6} wrap="nowrap" align="flex-end">
-              <Tooltip label="Array?">
-                <SegmentedControl
-                  size="xs"
-                  value={field.array ? "yes" : "no"}
-                  onChange={v =>
-                    updateField(field.id, {
-                      array: v === "yes",
-                      arrayLength: field.arrayLength || 3,
-                    })
-                  }
-                  data={[
-                    { label: "Single", value: "no" },
-                    { label: "Array", value: "yes" },
-                  ]}
-                />
-              </Tooltip>
-              {field.array && (
-                <NumberInput
-                  w={80}
-                  label="Len"
-                  min={1}
-                  max={50}
-                  value={field.arrayLength}
-                  size="xs"
-                  onChange={v => updateField(field.id, { arrayLength: Number(v) })}
-                  onClick={e => e.stopPropagation()}
-                />
-              )}
-              {isObject && (
-                <Button size="xs" variant="subtle" onClick={() => addChild(field.id)}>
-                  + Child
-                </Button>
-              )}
-              {isObject && (
-                <ActionIcon
-                  size="md"
-                  variant={isPreviewing ? "filled" : "subtle"}
-                  color={isPreviewing ? "blue" : undefined}
-                  onClick={() => setPreviewOpen(p => ({ ...p, [field.id]: !p[field.id] }))}
-                  title={isPreviewing ? "Hide preview" : "Show preview"}
-                >
-                  {isPreviewing ? <BsEyeSlash size={14} /> : <BsEye size={14} />}
-                </ActionIcon>
-              )}
-              <Tooltip label="Duplicate">
-                <ActionIcon size="md" variant="subtle" onClick={() => duplicateField(field.id)}>
-                  <BsFiles size={14} />
-                </ActionIcon>
-              </Tooltip>
-              <ActionIcon color="red" variant="subtle" onClick={() => removeField(field.id)}>
-                <BsTrash size={14} />
-              </ActionIcon>
-            </Group>
-          </Group>
-          {isObject && isPreviewing && previewData && (
-            <div
-              style={{
-                border: "1px solid var(--mantine-color-dark-4)",
-                borderRadius: 4,
-                overflow: "hidden",
-              }}
+      <div className={classes.field} data-nested={depth > 0 || undefined}>
+        <div className={classes.fieldRow}>
+          {depth === 0 && (
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              aria-label={`Drag ${field.name} to reorder`}
+              style={{ cursor: dragState ? "grabbing" : "grab" }}
+              onMouseDown={e => startDrag(field.id, e)}
             >
-              <MonacoEditor
-                language="json"
-                value={JSON.stringify(previewData, null, 2)}
-                height="140px"
-                extraOptions={{ readOnly: true, wordWrap: "on", lineNumbers: "off" }}
-              />
-            </div>
+              <BsGripVertical size={14} />
+            </ActionIcon>
           )}
-          {isObject && !isCollapsed && field.children?.length ? (
-            <div style={{ display: "flex", flexDirection: "column", paddingLeft: 4, marginTop: 6 }}>
-              {field.children.map((c, idx) => (
-                <div key={c.id} style={{ marginTop: idx === 0 ? 0 : 6 }}>
-                  <FieldEditor field={c} depth={depth + 1} />
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </Stack>
-      </Paper>
+          <TextInput
+            aria-label="Field name"
+            style={{ flex: "1 1 90px", minWidth: 70 }}
+            styles={{ input: { fontFamily: "var(--mono)" } }}
+            value={localName}
+            size="xs"
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLocalName(e.target.value)}
+            onBlur={() => {
+              if (localName !== field.name) updateField(field.id, { name: localName });
+            }}
+          />
+          <Select
+            aria-label="Type"
+            style={{ flex: "0 1 138px", minWidth: 90 }}
+            value={field.type}
+            data={primitiveTypes}
+            size="xs"
+            searchable
+            onChange={v => updateField(field.id, { type: v || "string" })}
+          />
+          <Tooltip label="Make it a list">
+            <Checkbox
+              size="xs"
+              label="List"
+              checked={!!field.array}
+              onChange={e =>
+                updateField(field.id, {
+                  array: e.currentTarget.checked,
+                  arrayLength: field.arrayLength || 3,
+                })
+              }
+            />
+          </Tooltip>
+          {field.array && (
+            <NumberInput
+              w={56}
+              aria-label="Items in the list"
+              min={1}
+              max={50}
+              value={field.arrayLength}
+              size="xs"
+              onChange={v => updateField(field.id, { arrayLength: Number(v) })}
+            />
+          )}
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon size="sm" variant="subtle" aria-label={`More for ${field.name}`}>
+                <BsThreeDots size={14} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item onClick={() => duplicateField(field.id)}>Duplicate field</Menu.Item>
+              {isObject && (
+                <Menu.Item
+                  onClick={() => setPreviewOpen(p => ({ ...p, [field.id]: !p[field.id] }))}
+                >
+                  {isPreviewing ? "Hide example" : "Show example"}
+                </Menu.Item>
+              )}
+              {isObject && !!field.children?.length && (
+                <Menu.Item onClick={() => setCollapsed(c => ({ ...c, [field.id]: !c[field.id] }))}>
+                  {isCollapsed ? "Show its fields" : "Hide its fields"}
+                </Menu.Item>
+              )}
+              <Menu.Item onClick={() => removeField(field.id)}>Remove field</Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </div>
+        {isObject && isPreviewing && previewData && (
+          <pre className={classes.example}>{JSON.stringify(previewData, null, 2)}</pre>
+        )}
+        {isObject && !isCollapsed && (
+          <div className={classes.children}>
+            {field.children?.map(c => (
+              <FieldEditor key={c.id} field={c} depth={depth + 1} />
+            ))}
+            <Button size="xs" variant="subtle" onClick={() => addChild(field.id)}>
+              Add field to {field.name || "object"}
+            </Button>
+          </div>
+        )}
+      </div>
     );
   };
 
@@ -844,217 +766,127 @@ export default function FakerTool() {
     setCollapsed(map);
   }
 
-  return (
-    <Stack h="100%" className="overflow-padding overflow-auto" gap="md" pb={6}>
-      <Group justify="space-between">
-        <Group gap="xs">
-          <Text fw={600}>Data Faker</Text>
-          <Badge variant="light" color="violet" size="sm">
-            Experimental
-          </Badge>
-        </Group>
-        <Group gap="xs" align="flex-end">
-          <NumberInput
-            w={120}
-            label="Count"
-            value={count}
-            min={1}
-            max={200}
-            size="xs"
-            onChange={e => setCount(Number(e))}
-          />
-          <SegmentedControl
-            value={mode}
-            onChange={setMode}
-            data={[
-              { label: "Pretty", value: "pretty" },
-              { label: "Minified", value: "min" },
-            ]}
-            size="xs"
-          />
-          <Button
-            size="xs"
-            leftSection={<BsPlayFill size={14} />}
-            variant="light"
-            onClick={runGeneration}
-          >
-            Generate
-          </Button>
-        </Group>
-      </Group>
+  const dropLine = <div className={classes.dropLine} />;
 
-      <Stack flex={1} h="100%" w="100%">
-        <Tabs value={activeTab} onChange={setActiveTab} keepMounted={false} h="100%">
-          <Tabs.List>
-            <Tabs.Tab value="builder" leftSection={<BsWrench size={14} />}>
-              Builder
-            </Tabs.Tab>
-            <Tabs.Tab value="schema" leftSection={<BsBraces size={14} />}>
-              JSON Schema
-            </Tabs.Tab>
-            <Tabs.Tab value="output" leftSection={<BsDownload size={14} />}>
-              Output
-            </Tabs.Tab>
-          </Tabs.List>
-          <Tabs.Panel value="builder" pt="md">
-            <Stack gap="xs">
-              <Group gap="xs" justify="space-between">
-                <Group gap="xs">
-                  <Button onClick={addField} variant="light" size="xs">
-                    Add Field
-                  </Button>
-                  <Button
-                    variant="light"
-                    size="xs"
-                    onClick={() =>
-                      setFields(f => [
-                        ...f,
-                        {
-                          id: faker.string.uuid(),
-                          name: "objectField",
-                          type: "object",
-                          children: [],
-                        },
-                      ])
-                    }
-                  >
-                    Add Object
-                  </Button>
-                </Group>
-                <Group gap={4} wrap="nowrap">
-                  <Button variant="subtle" size="xs" onClick={() => expandAll(true)}>
-                    Expand All
-                  </Button>
-                  <Button variant="subtle" size="xs" onClick={() => expandAll(false)}>
-                    Collapse All
-                  </Button>
-                </Group>
-              </Group>
-              <Alert
-                variant="light"
-                color="gray"
-                styles={{
-                  title: {
-                    fontSize: "var(--mantine-font-size-xs)",
-                    fontWeight: 450,
-                  },
-                }}
-                title={
-                  <span>
-                    <b>Tip:</b> Drag top-level items to reorder only. Use Add Object then + Child
-                    buttons to manage nesting;
-                    <br />
-                    All the changes are saved automatically, you can come back later and edit them.
-                  </span>
-                }
-              />
-              <div
-                data-droppable-id="root"
-                style={{ display: "flex", flexDirection: "column", width: "100%" }}
-              >
+  return (
+    <Workspace>
+      <Group gap={8} align="flex-end">
+        <NumberInput
+          w={110}
+          label="Records"
+          value={count}
+          min={1}
+          max={200}
+          onChange={e => setCount(Number(e))}
+        />
+        <Button onClick={runGeneration}>Generate data</Button>
+      </Group>
+      <Split>
+        <Pane
+          label={
+            <SegmentedControl
+              size="xs"
+              value={activeTab}
+              onChange={setActiveTab}
+              data={[
+                { label: "Fields", value: "builder" },
+                { label: "JSON Schema", value: "schema" },
+              ]}
+            />
+          }
+          action={
+            activeTab === "builder" ? (
+              <>
+                <Button onClick={() => expandAll(false)} variant="subtle" size="xs">
+                  Collapse
+                </Button>
+                <Button onClick={() => expandAll(true)} variant="subtle" size="xs">
+                  Expand
+                </Button>
+              </>
+            ) : (
+              <Status tone={schemaValid ? "on" : "error"}>
+                {schemaValid ? "Valid" : "Not valid"}
+              </Status>
+            )
+          }
+          footer={activeTab === "builder" ? "Saved on this device as you edit." : undefined}
+        >
+          {activeTab === "builder" ? (
+            <div className={classes.fields}>
+              <div data-droppable-id="root">
                 {fields.map((field, index) => (
-                  <div
-                    key={field.id}
-                    data-dnd-id={field.id}
-                    style={{
-                      width: "100%",
-                      boxSizing: "border-box",
-                      marginTop: index === 0 ? 0 : 8,
-                      position: "relative",
-                    }}
-                  >
-                    {dragState && dragOverIndex === index && (
-                      <div
-                        style={{
-                          position: "absolute",
-                          top: -6,
-                          left: 0,
-                          right: 0,
-                          height: 4,
-                          background: "var(--mantine-color-blue-5)",
-                          borderRadius: 2,
-                        }}
-                      />
-                    )}
+                  <div key={field.id} data-dnd-id={field.id} style={{ position: "relative" }}>
+                    {dragState && dragOverIndex === index && dropLine}
                     <FieldEditor field={field} />
                   </div>
                 ))}
                 {dragState && dragOverIndex === fields.length && (
-                  <div
-                    style={{
-                      height: 4,
-                      background: "var(--mantine-color-blue-5)",
-                      borderRadius: 2,
-                      marginTop: 8,
-                    }}
-                  />
+                  <div style={{ position: "relative" }}>{dropLine}</div>
                 )}
               </div>
-            </Stack>
-          </Tabs.Panel>
-          <Tabs.Panel value="schema" pt="md" h="100%">
-            <Stack gap="xs" h="100%">
-              <Group justify="space-between">
-                <Text size="sm" fw={500} c="dimmed">
-                  JSON Schema
-                </Text>
-                <Badge color={schemaValid ? "green" : "red"}>
-                  {schemaValid ? "Valid" : "Invalid"}
-                </Badge>
+              <Group gap={8} mt={12}>
+                <Button onClick={addField} variant="light" size="xs">
+                  Add field
+                </Button>
+                <Button
+                  variant="light"
+                  size="xs"
+                  onClick={() =>
+                    setFields(f => [
+                      ...f,
+                      {
+                        id: faker.string.uuid(),
+                        name: "objectField",
+                        type: "object",
+                        children: [],
+                      },
+                    ])
+                  }
+                >
+                  Add object
+                </Button>
               </Group>
-              <Box
-                h="100%"
-                flex={1}
-                style={{
-                  borderRadius: "var(--mantine-radius-md)",
-                  overflow: "hidden",
-                }}
-              >
-                <MonacoEditor
-                  language="json"
-                  value={jsonSchema}
-                  setValue={v => setJsonSchema(v || "")}
-                  height="100%"
-                />
-              </Box>
-            </Stack>
-          </Tabs.Panel>
-          <Tabs.Panel value="output" pt="md" h="100%">
-            <Stack gap="xs" h="100%">
-              <Group justify="space-between">
-                <Text size="sm" fw={500} c="dimmed">
-                  Output
-                </Text>
-                <Group gap={4}>
-                  <Button
-                    variant="subtle"
-                    size="xs"
-                    onClick={() => navigator.clipboard.writeText(output)}
-                  >
-                    Copy
-                  </Button>
-                </Group>
-              </Group>
-              <div
-                style={{
-                  flex: 1,
-                  minHeight: 0,
-                  height: "100%",
-                  borderRadius: "var(--mantine-radius-md)",
-                  overflow: "hidden",
-                }}
-              >
-                <MonacoEditor
-                  language="json"
-                  value={output}
-                  height="100%"
-                  extraOptions={{ readOnly: true, wordWrap: "on" }}
-                />
-              </div>
-            </Stack>
-          </Tabs.Panel>
-        </Tabs>
-      </Stack>
-    </Stack>
+            </div>
+          ) : (
+            <MonacoEditor
+              language="json"
+              value={jsonSchema}
+              setValue={v => setJsonSchema(v || "")}
+              height="100%"
+            />
+          )}
+        </Pane>
+        <Pane
+          label="Result"
+          action={
+            <>
+              <SegmentedControl
+                value={mode}
+                onChange={setMode}
+                data={[
+                  { label: "Readable", value: "pretty" },
+                  { label: "Compact", value: "min" },
+                ]}
+                size="xs"
+              />
+              <CopyButton value={output} variant="light" fullWidth={false} label="Copy result" />
+            </>
+          }
+          footer={output ? textFacts(output) : undefined}
+        >
+          {output ? (
+            <MonacoEditor
+              language="json"
+              value={output}
+              height="100%"
+              extraOptions={{ readOnly: true, wordWrap: "on" }}
+            />
+          ) : (
+            <Empty>Describe the fields, then generate as many records as you need.</Empty>
+          )}
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

@@ -1,0 +1,41 @@
+.changes {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 4px 16px;
+  background: var(--app);
+}
+.changes > div {
+  padding: 12px 0;
+  border-bottom: 1px solid #ffffff0a;
+}
+.changes p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--app-soft);
+}
+.changes b {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: #fff;
+}
+.changes code {
+  display: block;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.changes code[data-side="before"] {
+  background: #ff8f7a1f;
+}
+.changes code[data-side="after"] {
+  background: #5fd39a1f;
+}
+
+/* Monaco draws a focus ring around the strip between the two sides. Nothing there takes focus. */
+.editor :global(.gutter.monaco-editor) {
+  outline: none !important;
+}
+.editor {
+  height: 100%;
+}

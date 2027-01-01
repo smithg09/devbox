@@ -1,0 +1,147 @@
+.page {
+  height: 100%;
+  overflow: auto;
+  padding: 30px 24px 32px;
+}
+.page > * {
+  max-width: 860px;
+  margin-inline: auto;
+}
+.title {
+  margin-block: 0 24px;
+  font-size: 30px;
+  font-weight: 680;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+}
+.section {
+  margin-bottom: 36px;
+}
+.section h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 660;
+}
+.sectionHead {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.sectionHead h2 {
+  margin-bottom: 2px;
+}
+
+.rows {
+  border-radius: 12px;
+  background: var(--app-raised);
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 18px;
+  font-size: 14.5px;
+  font-weight: 560;
+}
+label.row {
+  cursor: pointer;
+}
+.row + .row {
+  border-top: 1px solid #ffffff12;
+}
+.row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 420;
+  color: var(--app-soft);
+}
+
+.group {
+  margin-bottom: 18px;
+}
+.group h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 560;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: var(--app-soft);
+}
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px;
+}
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 44px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  border-radius: 9px;
+  font: 560 13.5px var(--sans);
+  text-align: left;
+  color: #fff;
+  background: var(--app-raised);
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.tool:hover {
+  background: #333;
+}
+.tool > svg {
+  flex: none;
+  font-size: 15px;
+  color: var(--app-soft);
+}
+.toolIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 16px;
+  background: #ffffff0d;
+}
+.toolName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tool[aria-pressed="false"] {
+  color: var(--mantine-color-dark-3);
+  background: none;
+}
+.tool[aria-pressed="false"] .toolName {
+  text-decoration: line-through;
+}
+
+.footer {
+  display: flex;
+  gap: 22px;
+}
+.footer button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 560 13.5px var(--sans);
+  color: #fff;
+  text-decoration: underline 2px var(--tint-strong);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.footer button:hover {
+  text-decoration-thickness: 3px;
+}

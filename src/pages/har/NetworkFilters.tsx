@@ -1,17 +1,5 @@
 import React, { useRef, useCallback } from "react";
-import {
-  Group,
-  TextInput,
-  Select,
-  Button,
-  Badge,
-  Text,
-  Stack,
-  Grid,
-  Card,
-  Flex,
-} from "@mantine/core";
-import { BsSearch, BsX } from "react-icons/bs";
+import { Button, Group, Select, TextInput } from "@mantine/core";
 import { NetworkEntry } from "./types";
 import { formatFileSize, formatDuration, calculateSummaryStats } from "./utils";
 import classes from "./har.module.css";
@@ -29,6 +17,7 @@ export const NetworkFilters: React.FC<NetworkFiltersProps> = ({
   filteredEntries,
   filters,
   onFiltersChange,
+  onClearFilters,
 }) => {
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const stats = calculateSummaryStats(filteredEntries);
@@ -52,7 +41,7 @@ export const NetworkFilters: React.FC<NetworkFiltersProps> = ({
   const methods = Array.from(new Set(entries.map(e => e.request.method))).sort();
 
   const statusOptions = [
-    { value: "all", label: "All Status" },
+    { value: "all", label: "All statuses" },
     { value: "2xx", label: "2xx (Success)" },
     { value: "3xx", label: "3xx (Redirect)" },
     { value: "4xx", label: "4xx (Client Error)" },
@@ -63,11 +52,11 @@ export const NetworkFilters: React.FC<NetworkFiltersProps> = ({
     { value: "all", label: "All" },
     { value: "xhr", label: "Fetch/XHR" },
     { value: "graphql", label: "GraphQL" },
-    { value: "document", label: "Doc" },
+    { value: "document", label: "Pages" },
     { value: "stylesheet", label: "CSS" },
-    { value: "script", label: "JS" },
-    { value: "image", label: "Img" },
-    { value: "font", label: "Font" },
+    { value: "script", label: "Scripts" },
+    { value: "image", label: "Images" },
+    { value: "font", label: "Fonts" },
     { value: "media", label: "Media" },
     { value: "other", label: "Other" },
   ];
@@ -80,171 +69,76 @@ export const NetworkFilters: React.FC<NetworkFiltersProps> = ({
     (filters.resourceType && filters.resourceType !== "all");
 
   return (
-    <Stack gap="md" mb={16}>
-      {/* Filter Controls */}
-      <Grid>
-        <Grid.Col span={{ base: 3, md: 3, lg: 3 }}>
-          <TextInput
-            placeholder="Search requests..."
-            leftSection={<BsSearch size={16} />}
-            value={filters.search}
-            onChange={e => handleSearchChange(e.target.value)}
-            rightSection={
-              filters.search && (
-                <Button
-                  variant="subtle"
-                  size="xs"
-                  onClick={() => onFiltersChange({ ...filters, search: "" })}
-                >
-                  <BsX size={16} />
-                </Button>
-              )
-            }
-          />
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 3, md: 3, lg: 3 }}>
-          <Select
-            placeholder="Domain"
-            value={filters.domain}
-            onChange={value => onFiltersChange({ ...filters, domain: value })}
-            data={[
-              { value: "all", label: "All Domains" },
-              ...domains.map(d => ({ value: d, label: d })),
-            ]}
-          />
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 3, md: 3, lg: 3 }}>
-          <Select
-            placeholder="Method"
-            value={filters.method}
-            onChange={value => onFiltersChange({ ...filters, method: value })}
-            data={[
-              { value: "all", label: "All Methods" },
-              ...methods.map(m => ({ value: m, label: m })),
-            ]}
-          />
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 3, md: 3, lg: 3 }}>
-          <Select
-            placeholder="Status"
-            value={filters.status}
-            onChange={value => onFiltersChange({ ...filters, status: value })}
-            data={statusOptions}
-          />
-        </Grid.Col>
-      </Grid>
-      <Flex justify="flex-start" align="center">
-        {resourceTypeOptions.length > 0 &&
-          resourceTypeOptions.map(({ label, value }) => (
-            <Badge
-              mb={4}
-              mr={4}
-              bg={
-                filters.resourceType === value
-                  ? "var(--mantine-primary-color-filled)"
-                  : "transparent"
-              }
+    <div className={classes.filters}>
+      <Group gap={8} wrap="nowrap">
+        <TextInput
+          size="xs"
+          aria-label="Search requests"
+          placeholder="Search requests"
+          value={filters.search}
+          onChange={e => handleSearchChange(e.target.value)}
+          style={{ flex: 2, minWidth: 120 }}
+        />
+        <Select
+          size="xs"
+          aria-label="Domain"
+          value={filters.domain || "all"}
+          onChange={value => onFiltersChange({ ...filters, domain: value })}
+          data={[
+            { value: "all", label: "All domains" },
+            ...domains.map(d => ({ value: d, label: d })),
+          ]}
+          style={{ flex: 1, minWidth: 110 }}
+        />
+        <Select
+          size="xs"
+          aria-label="Method"
+          value={filters.method || "all"}
+          onChange={value => onFiltersChange({ ...filters, method: value })}
+          data={[
+            { value: "all", label: "All methods" },
+            ...methods.map(m => ({ value: m, label: m })),
+          ]}
+          w={124}
+        />
+        <Select
+          size="xs"
+          aria-label="Status"
+          value={filters.status || "all"}
+          onChange={value => onFiltersChange({ ...filters, status: value })}
+          data={statusOptions}
+          w={150}
+        />
+      </Group>
+      <Group justify="space-between" gap="8px 16px">
+        <div className={classes.types} role="group" aria-label="Kind of request">
+          {resourceTypeOptions.map(({ label, value }) => (
+            <button
               key={value}
+              type="button"
+              aria-pressed={(filters.resourceType || "all") === value}
               onClick={() => onFiltersChange({ ...filters, resourceType: value })}
-              className={classes.customBadge}
-              style={{ cursor: "pointer" }}
             >
               {label}
-            </Badge>
+            </button>
           ))}
-      </Flex>
-
-      {/* Summary Statistics */}
-      <Card withBorder p="md">
-        <Group justify="space-between" mb="md">
-          <Text fw={500}>Network Summary</Text>
-          <Group gap="xs">
-            <Badge variant="light">
-              {filteredEntries.length} of {entries.length} requests
-            </Badge>
-            {hasActiveFilters && (
-              <Badge color="blue" variant="filled">
-                Filtered
-              </Badge>
-            )}
-          </Group>
-        </Group>
-
-        <Grid>
-          <Grid.Col span={{ base: 3, md: 3 }}>
-            <Text size="sm" c="dimmed">
-              Total Size
-            </Text>
-            <Text fw={500}>{formatFileSize(stats.totalSize)}</Text>
-          </Grid.Col>
-
-          <Grid.Col span={{ base: 3, md: 3 }}>
-            <Text size="sm" c="dimmed">
-              Transferred
-            </Text>
-            <Text fw={500}>{formatFileSize(stats.totalTransferred)}</Text>
-          </Grid.Col>
-
-          <Grid.Col span={{ base: 3, md: 3 }}>
-            <Text size="sm" c="dimmed">
-              Average Time
-            </Text>
-            <Text fw={500}>{formatDuration(stats.averageTime)}</Text>
-          </Grid.Col>
-
-          <Grid.Col span={{ base: 3, md: 3 }}>
-            <Text size="sm" c="dimmed">
-              Total Requests
-            </Text>
-            <Text fw={500}>{stats.totalRequests}</Text>
-          </Grid.Col>
-        </Grid>
-
-        {/* Status Code Distribution */}
-        <Grid>
-          <Grid.Col span={6}>
-            <Group mt="md" gap="xs">
-              <Text size="sm" c="dimmed">
-                Status:
-              </Text>
-              {Object.entries(stats.statusCounts).map(([status, count]) => (
-                <Badge
-                  key={status}
-                  color={
-                    status.startsWith("2")
-                      ? "green"
-                      : status.startsWith("3")
-                        ? "blue"
-                        : status.startsWith("4")
-                          ? "orange"
-                          : "red"
-                  }
-                  variant="light"
-                  size="xs"
-                >
-                  {status}xx: {count}
-                </Badge>
-              ))}
-            </Group>
-          </Grid.Col>
-          <Grid.Col span={6}>
-            {/* Method Distribution */}
-            <Group mt="xs" gap="xs">
-              <Text size="sm" c="dimmed">
-                Methods:
-              </Text>
-              {Object.entries(stats.methodCounts).map(([method, count]) => (
-                <Badge key={method} variant="outline" size="xs">
-                  {method}: {count}
-                </Badge>
-              ))}
-            </Group>
-          </Grid.Col>
-        </Grid>
-      </Card>
-    </Stack>
+        </div>
+        {hasActiveFilters && (
+          <Button size="xs" variant="subtle" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </Group>
+      <p className={classes.totals}>
+        <b>
+          {hasActiveFilters
+            ? `${filteredEntries.length} of ${entries.length} requests`
+            : `${entries.length} requests`}
+        </b>
+        <span>{formatFileSize(stats.totalSize)} in all</span>
+        <span>{formatFileSize(stats.totalTransferred)} sent over the network</span>
+        <span>{formatDuration(stats.averageTime)} on average</span>
+      </p>
+    </div>
   );
 };

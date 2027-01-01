@@ -1,75 +1,40 @@
-.containerStack {
-  height: 100%;
+.panels {
+  flex: 1 !important;
   min-height: 0;
+  padding: 0 !important;
 }
-
-.groupMain {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
+.panel {
+  display: grid;
+  min-width: 0;
 }
-
-.panelBox {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .resizeHandle {
-  margin-inline: 4px;
-  width: 3px;
-  display: flex;
-  align-items: center;
+  position: relative;
+  width: 1px;
+  background: var(--app-rule);
 }
-.resizeHandler {
-  width: 100%;
-  background: var(--mantine-color-dark-4);
-  height: 10%;
-  border-radius: var(--mantine-radius-md);
-  margin-block: auto;
+/* Wider than it looks, so it is easy to grab. */
+.resizeHandle::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 -4px;
+  transition: background-color 0.15s;
 }
-
-.tabsRoot {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-radius: var(--mantine-radius-md);
-}
-
-/* Make tabs transparent within this container */
-.tabsRoot :global(.mantine-Tabs-tab) {
-  background: transparent;
-}
-
-.panelTree {
-  flex: 1;
-  overflow: auto;
-  border-radius: 8px;
-  min-height: 0;
-}
-
-.panelText {
-  flex: 1;
-  overflow: hidden;
-  border-radius: 8px;
-  min-height: 0;
+.resizeHandle:hover::after,
+.resizeHandle:focus-visible::after,
+.resizeHandle[data-resize-handle-active]::after {
+  background: var(--tint-strong);
 }
 
 .inputBox {
-  flex: 1;
+  height: 100%;
   min-height: 0;
   overflow: hidden;
-  border-radius: 8px;
   display: flex;
 }
-
 .jsonTree {
+  box-sizing: border-box;
   height: 100%;
   overflow: auto;
-  font-size: 10px;
-  padding: 4px;
-  padding-top: 0;
-  background-color: #191919;
+  padding: 8px;
 }

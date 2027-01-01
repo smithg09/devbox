@@ -10,6 +10,9 @@ export type Generator =
   | "nanoid"
   | "custom";
 
+/** Everything the inspector can name, including kinds the generator does not make. */
+export type IdType = Generator | "v7" | "uuid" | "unknown";
+
 export interface CustomConfig {
   alphabet: string;
   length: number;
@@ -32,7 +35,7 @@ export interface GeneratorConfig {
 }
 
 export interface IdInspectionResult {
-  type: Generator | "unknown";
+  type: IdType;
   valid: boolean;
   metadata?: {
     version?: string;

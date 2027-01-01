@@ -18,6 +18,9 @@ export default defineConfig({
     },
   },
 
+  // The GraphQL worker splits into chunks, which the default worker format cannot do.
+  worker: { format: "es" },
+
   build: {
     target: ["chrome95", "edge95", "esnext", "firefox95", "safari16"],
     sourcemap: false,

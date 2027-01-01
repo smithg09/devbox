@@ -1,20 +1,8 @@
+import { Pane, PaneText, Split, Workspace } from "@/components/Pane";
 import { CopyButton } from "@/components/CopyButton";
-import {
-  Alert,
-  Button,
-  Divider,
-  Group,
-  NumberInput,
-  Progress,
-  Select,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-} from "@mantine/core";
+import { Button, Group, NumberInput, Progress, Select, Stack, TextInput } from "@mantine/core";
 import { useInputState } from "@mantine/hooks";
 import { useCallback, useEffect, useState } from "react";
-import { BsArrowRepeat, BsInfoCircle } from "react-icons/bs";
 import IdInspector from "./components/IdInspector";
 import { Generator, GeneratorConfig } from "./types/ids";
 import { generateBulkIds, generatorOptions } from "./utils/generators";
@@ -104,10 +92,7 @@ export default function Ids() {
     if (generator === "custom") {
       return (
         <Stack gap="xs">
-          <Text size="sm" fw={500} c="dimmed">
-            Configuration
-          </Text>
-          <Group>
+          <Group align="flex-end">
             <TextInput
               flex={1}
               label="Alphabet"
@@ -131,10 +116,7 @@ export default function Ids() {
     if (generator === "v3" || generator === "v5") {
       return (
         <Stack gap="xs">
-          <Text size="sm" fw={500} c="dimmed">
-            Configuration
-          </Text>
-          <Group>
+          <Group align="flex-end">
             <TextInput
               flex={1}
               label="Namespace"
@@ -157,10 +139,7 @@ export default function Ids() {
     if (generator === "snowflake") {
       return (
         <Stack gap="xs">
-          <Text size="sm" fw={500} c="dimmed">
-            Configuration
-          </Text>
-          <Group>
+          <Group align="flex-end">
             <NumberInput
               flex={1}
               label="Epoch"
@@ -186,81 +165,53 @@ export default function Ids() {
   };
 
   return (
-    <Stack className="overflow-padding" h="100%" gap="md" style={{ overflow: "scroll" }}>
-      {/* Generator Selection */}
-      <Group align="flex-end">
-        <NumberInput
-          flex={1}
-          label="Count"
-          placeholder="How many IDs to generate?"
-          value={count}
-          onChange={e => setCount(Number(e))}
-          min={1}
-          max={maxCount}
-          error={count > maxCount ? `Maximum ${maxCount} IDs allowed` : undefined}
-        />
+    <Workspace>
+      <Group align="flex-end" gap={8} wrap="nowrap">
         <Select
-          flex={2}
-          label="Generator"
+          style={{ flex: 1 }}
+          label="Type"
           data={generatorOptions.map(option => ({
             value: option.value,
             label: option.label,
           }))}
           value={generator}
-          onChange={e => setGenerator(e as Generator)}
+          onChange={e => e && setGenerator(e as Generator)}
+        />
+        <NumberInput
+          w={120}
+          label="How many"
+          value={count}
+          onChange={e => setCount(Number(e))}
+          min={1}
+          max={maxCount}
+          error={count > maxCount}
         />
         <Button
           onClick={generateIds}
           disabled={isGenerating || count > maxCount}
           loading={isGenerating}
-          variant="light"
-          leftSection={<BsArrowRepeat size={16} />}
         >
-          Generate
+          Generate IDs
         </Button>
       </Group>
-
-      {/* Generator Info */}
-      {selectedOption && (
-        <Alert icon={<BsInfoCircle size={16} />} variant="light" style={{ overflow: "visible" }}>
-          <Text size="sm">
-            <strong>{selectedOption.label}:</strong> {selectedOption.description}
-          </Text>
-          <Text size="xs" c="dimmed" ff="monospace">
-            Example: {selectedOption.example}
-          </Text>
-        </Alert>
-      )}
-
-      {/* Configuration Panel */}
       {renderConfigPanel()}
-
-      {/* Progress Bar */}
-      {isGenerating && <Progress value={progress} size="sm" animated />}
-      <Divider />
-
-      {/* Results */}
-      <Stack gap="xs">
-        <Group justify="space-between" wrap="nowrap">
-          <Text size="sm" fw={500} c="dimmed">
-            Generated IDs ({ids.length})
-          </Text>
-          <CopyButton value={ids.join("\n")} variant="subtle" fullWidth={false} label="Copy All" />
-        </Group>
-
-        {/* <ScrollArea h={300}> */}
-        <Textarea
-          readOnly
-          minRows={8}
-          maxRows={10}
-          autosize
-          value={ids.join("\n")}
-          placeholder="Generated IDs will appear here..."
-        />
-        {/* </ScrollArea> */}
-      </Stack>
-      {/* ID Inspector */}
-      <IdInspector />
-    </Stack>
+      <Split columns="minmax(0, 3fr) minmax(0, 2fr)">
+        <Pane
+          label="Generated"
+          action={
+            <CopyButton value={ids.join("\n")} variant="light" fullWidth={false} label="Copy all" />
+          }
+          footer={
+            count > maxCount
+              ? `You can generate up to ${maxCount} at once.`
+              : `${ids.length} IDs. ${selectedOption?.description ?? ""}`
+          }
+        >
+          {isGenerating && <Progress value={progress} size={3} radius={0} />}
+          <PaneText aria-label="Generated IDs" readOnly value={ids.join("\n")} />
+        </Pane>
+        <IdInspector />
+      </Split>
+    </Workspace>
   );
 }

@@ -1,0 +1,15 @@
+/* A light stage with a faint checker, so transparent parts show. */
+.stage {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 32px;
+  overflow: auto;
+  color: #000;
+  background: repeating-conic-gradient(#ececec 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+}
+.stage svg {
+  max-width: 100%;
+  max-height: 100%;
+}

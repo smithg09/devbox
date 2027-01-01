@@ -1,0 +1,160 @@
+.closed > :not(:first-child) {
+  display: none;
+}
+.closed > :first-child {
+  border-bottom: 0;
+}
+
+.auth {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--app-field);
+}
+
+.server {
+  overflow: hidden;
+  max-width: 16ch;
+  text-overflow: ellipsis;
+}
+.hasApp {
+  display: grid;
+  padding: 6px;
+  color: var(--tint);
+}
+
+.call {
+  display: grid;
+  gap: 16px;
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: 14px 16px 18px;
+  overflow: auto;
+}
+.description {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--app-soft);
+}
+.description p {
+  max-width: 76ch;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.description p[data-clamped] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.description button {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  font: 560 13px/1.4 var(--sans);
+  color: var(--tint);
+  background: none;
+  cursor: pointer;
+}
+.description button:hover {
+  color: #fff;
+}
+
+.result {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 14px 16px 20px;
+  overflow: auto;
+  font-size: 13.5px;
+}
+.result pre {
+  margin: 0;
+  font: 12.5px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.result p {
+  margin: 0;
+}
+.result code {
+  color: var(--code-key);
+}
+.result h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 620;
+}
+.result img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+
+.fill {
+  height: 100%;
+}
+.app {
+  height: 100%;
+  overflow: auto;
+}
+.app iframe {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+  color-scheme: dark;
+}
+
+.log {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 6px;
+  font-size: 12.5px;
+}
+.log summary {
+  display: flex;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.log summary::-webkit-details-marker {
+  display: none;
+}
+.log summary:hover,
+.log details[open] summary {
+  background: #ffffff0d;
+}
+.log b {
+  flex: none;
+  width: 62px;
+  font-weight: 560;
+  color: var(--code-key);
+}
+.log b[data-from="server"] {
+  color: var(--code-string);
+}
+.log b[data-from="app"] {
+  color: var(--code-word);
+}
+.log span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.log time {
+  color: var(--app-soft);
+  font-variant-numeric: tabular-nums;
+}
+.log pre {
+  margin: 4px 10px 12px;
+  font: 12px/1.55 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

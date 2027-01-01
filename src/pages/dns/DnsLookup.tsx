@@ -1,267 +1,245 @@
+import { CopyButton } from "@/components/CopyButton";
+import { MonacoEditor } from "@/components/Monaco/Editor";
+import { Empty, Pane, Split, Workspace } from "@/components/Pane";
+import { Start, StartBox } from "@/components/Start";
+import { receive } from "@/utils/handoff";
+import { Button, Group, NativeSelect, SegmentedControl, Text, TextInput } from "@mantine/core";
+import { useEffect, useRef, useState } from "react";
+import classes from "./dns.module.css";
 import {
-  Button,
-  Checkbox,
-  Grid,
-  Group,
-  JsonInput,
-  NativeSelect,
-  Stack,
-  Table,
-  Tabs,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
-import { notifications } from "@mantine/notifications";
-import { useCallback, useMemo, useState } from "react";
+  DnsReply,
+  group,
+  lookUp,
+  problem,
+  readName,
+  Resolver,
+  RESOLVERS,
+  timeLeft,
+  TypeName,
+  TYPES,
+} from "./lookup";
 
-type RecordType =
-  | "A"
-  | "AAAA"
-  | "CNAME"
-  | "TXT"
-  | "MX"
-  | "NS"
-  | "SOA"
-  | "SRV"
-  | "CAA"
-  | "PTR"
-  | "ANY";
-
-const RECORDS: { value: RecordType; label: string }[] = [
-  { value: "A", label: "A" },
-  { value: "AAAA", label: "AAAA" },
-  { value: "CNAME", label: "CNAME" },
-  { value: "TXT", label: "TXT" },
-  { value: "MX", label: "MX" },
-  { value: "NS", label: "NS" },
-  { value: "SOA", label: "SOA" },
-  { value: "SRV", label: "SRV" },
-  { value: "CAA", label: "CAA" },
-  { value: "PTR", label: "PTR" },
-  { value: "ANY", label: "ANY" },
-];
-
-type DohResponse = {
-  Answer?: Array<{ data: string; name: string; TTL: number; type: number }>;
-  Authority?: Array<{ data: string; name: string; TTL: number; type: number }>;
-  Additional?: Array<{ data: string; name: string; TTL: number; type: number }>;
-  Comment?: string;
-  Status: number;
-};
-
-const typeToNumber: Record<RecordType, number> = {
-  A: 1,
-  NS: 2,
-  CNAME: 5,
-  SOA: 6,
-  MX: 15,
-  TXT: 16,
-  AAAA: 28,
-  SRV: 33,
-  CAA: 257,
-  PTR: 12,
-  ANY: 255,
-};
+type Result = { asked: string; resolver: Resolver; replies: { type: TypeName; reply: DnsReply }[] };
 
 export default function DnsLookup() {
-  const [domain, setDomain] = useState<string>("");
-  const [recordType, setRecordType] = useState<RecordType>("A");
-  const [results, setResults] = useState<DohResponse | null>(null);
+  const [domain, setDomain] = useState(() => receive("/dns") ?? "");
+  const [resolver, setResolver] = useState<Resolver>("Google");
+  const [result, setResult] = useState<Result | null>(null);
+  const [only, setOnly] = useState<TypeName | "all">("all");
+  const [view, setView] = useState("records");
   const [loading, setLoading] = useState(false);
-  const [resolver, setResolver] = useState<string>("Google");
-  const [dnssec, setDnssec] = useState<boolean>(false);
+  const [error, setError] = useState("");
+  const latest = useRef(0);
 
-  const query = useCallback(async () => {
-    const name = domain.trim();
-    if (!name) {
-      notifications.show({ title: "Input required", message: "Enter a domain", color: "red" });
+  const query = async (text = domain, from = resolver) => {
+    if (!text.trim()) return;
+    const turn = ++latest.current;
+    setError("");
+    let wanted;
+    try {
+      wanted = readName(text);
+    } catch {
+      setError("This isn't a domain name. Try something like wikipedia.org.");
       return;
     }
-    // If PTR and looks like IPv4, convert to in-addr.arpa
-    const queryName =
-      recordType === "PTR" && /^(\d{1,3}\.){3}\d{1,3}$/.test(name)
-        ? name.split(".").reverse().join(".") + ".in-addr.arpa"
-        : name;
     setLoading(true);
     try {
-      const endpoint = (() => {
-        if (resolver === "Cloudflare") return "https://cloudflare-dns.com/dns-query";
-        return "https://dns.google/resolve";
-      })();
-      const url = new URL(endpoint);
-      url.searchParams.set("name", queryName);
-      url.searchParams.set("type", String(typeToNumber[recordType]));
-      if (dnssec) url.searchParams.set("cd", "0");
-      const res = await fetch(url.toString(), { headers: { accept: "application/dns-json" } });
-      const data: DohResponse = await res.json();
-      setResults(data);
-      if (!data.Answer && !data.Authority) {
-        notifications.show({ title: "No records", message: "No results found", color: "yellow" });
-      }
-    } catch (e: any) {
-      notifications.show({
-        title: "Lookup failed",
-        message: e?.message || String(e),
-        color: "red",
-      });
+      const replies = await lookUp(wanted.name, wanted.types, from);
+      if (turn !== latest.current) return;
+      setResult({ asked: text.trim(), resolver: from, replies });
+      setOnly("all");
+    } catch (e) {
+      if (turn !== latest.current) return;
+      const offline = e instanceof TypeError;
+      setError(offline ? `DevBox couldn't reach ${from}. Check your connection.` : String(e));
     } finally {
-      setLoading(false);
+      if (turn === latest.current) setLoading(false);
     }
-  }, [domain, recordType, resolver, dnssec]);
+  };
 
-  const rows = useMemo(() => {
-    const answers = results?.Answer || [];
-    return answers.map((r, idx) => (
-      <Table.Tr key={idx}>
-        <Table.Td>{r.name}</Table.Td>
-        <Table.Td>{r.TTL}</Table.Td>
-        <Table.Td>{r.data}</Table.Td>
-      </Table.Tr>
-    ));
-  }, [results]);
+  // Came from the dashboard with a name already filled in.
+  useEffect(() => {
+    if (domain) query();
+  }, []);
 
-  const authRows = useMemo(() => {
-    const authorities = results?.Authority || [];
-    return authorities.map((r, idx) => (
-      <Table.Tr key={idx}>
-        <Table.Td>{r.name}</Table.Td>
-        <Table.Td>{r.TTL}</Table.Td>
-        <Table.Td>{r.data}</Table.Td>
-      </Table.Tr>
-    ));
-  }, [results]);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    query();
+  };
 
-  const addRows = useMemo(() => {
-    const additional = results?.Additional || [];
-    return additional.map((r, idx) => (
-      <Table.Tr key={idx}>
-        <Table.Td>{r.name}</Table.Td>
-        <Table.Td>{r.TTL}</Table.Td>
-        <Table.Td>{r.data}</Table.Td>
-      </Table.Tr>
-    ));
-  }, [results]);
+  const field = (size: "md" | "sm") => (
+    <TextInput
+      aria-label="Domain or IP address"
+      placeholder="wikipedia.org"
+      size={size}
+      value={domain}
+      spellCheck={false}
+      autoCapitalize="off"
+      onChange={e => setDomain(e.currentTarget.value)}
+      style={{ flex: 1 }}
+      styles={{ input: { fontFamily: "var(--mono)" } }}
+    />
+  );
+  const choice = (size: "md" | "sm") => (
+    <NativeSelect
+      aria-label="Resolver"
+      size={size}
+      value={resolver}
+      onChange={e => {
+        const next = e.currentTarget.value as Resolver;
+        setResolver(next);
+        if (result) query(domain, next);
+      }}
+      data={Object.keys(RESOLVERS)}
+      w={136}
+    />
+  );
+  const failed = error && (
+    <Text size="sm" c="red.3" role="alert">
+      {error}
+    </Text>
+  );
 
-  return (
-    <Stack className="overflow-padding overflow-auto" h="100%" gap="md" pt="xl">
-      <Title order={4}>DNS Lookup</Title>
-      <Grid align="end">
-        <Grid.Col span={6}>
-          <TextInput
-            label="Domain"
-            placeholder="example.com"
-            value={domain}
-            onChange={e => setDomain(e.currentTarget.value)}
-          />
-        </Grid.Col>
-        <Grid.Col span={3}>
-          <NativeSelect
-            label="Record type"
-            value={recordType}
-            onChange={v => setRecordType((v.currentTarget.value as RecordType) || "A")}
-            data={RECORDS}
-          />
-        </Grid.Col>
-        <Grid.Col span={3}>
-          <NativeSelect
-            label="Resolver"
-            value={resolver}
-            onChange={v => setResolver((v.currentTarget.value as string) || "Google")}
-            data={[
-              { value: "Google", label: "Google" },
-              { value: "Cloudflare", label: "Cloudflare" },
-            ]}
-          />
-        </Grid.Col>
-        <Grid.Col span={9}>
-          <Checkbox
-            label="Require DNSSEC (validate)"
-            checked={dnssec}
-            onChange={e => setDnssec(e.currentTarget.checked)}
-          />
-        </Grid.Col>
-        <Grid.Col span={3}>
-          <Button loading={loading} onClick={query} fullWidth variant="light">
-            Lookup
-          </Button>
-        </Grid.Col>
-      </Grid>
-
-      <Tabs defaultValue="answers">
-        <Tabs.List>
-          <Tabs.Tab value="answers">Answers</Tabs.Tab>
-          <Tabs.Tab value="authority">Authority</Tabs.Tab>
-          <Tabs.Tab value="additional">Additional</Tabs.Tab>
-          <Tabs.Tab value="raw">Raw</Tabs.Tab>
-        </Tabs.List>
-
-        <Tabs.Panel value="answers" pt="xs">
-          <Stack>
-            <Group justify="space-between">
-              <Text fw={600}>Answers</Text>
-              {results?.Comment && (
-                <Text size="xs" c="dimmed">
-                  {results.Comment}
-                </Text>
+  if (!result) {
+    return (
+      <Workspace>
+        <Split columns="minmax(0, 1fr)">
+          <Start text="Get its addresses, mail servers, name servers and text records in one go. An IP address gives you its host name.">
+            <form onSubmit={submit}>
+              <StartBox>
+                <Group gap={8} p={12} wrap="nowrap">
+                  {field("md")}
+                  {choice("md")}
+                  <Button size="md" type="submit" loading={loading} disabled={!domain.trim()}>
+                    Look up
+                  </Button>
+                </Group>
+              </StartBox>
+            </form>
+            <Group gap={4} mt={14} mih={30}>
+              {failed || (
+                <>
+                  <Text size="sm" c="dark.0">
+                    Try
+                  </Text>
+                  {["wikipedia.org", "www.github.com", "1.1.1.1"].map(name => (
+                    <Button
+                      key={name}
+                      size="xs"
+                      variant="subtle"
+                      onClick={() => {
+                        setDomain(name);
+                        query(name);
+                      }}
+                    >
+                      {name}
+                    </Button>
+                  ))}
+                </>
               )}
             </Group>
-            <Table striped highlightOnHover withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>TTL</Table.Th>
-                  <Table.Th>Data</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>{rows}</Table.Tbody>
-            </Table>
-          </Stack>
-        </Tabs.Panel>
+          </Start>
+        </Split>
+      </Workspace>
+    );
+  }
 
-        <Tabs.Panel value="authority" pt="xs">
-          <Stack>
-            <Text fw={600}>Authority</Text>
-            <Table striped highlightOnHover withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>TTL</Table.Th>
-                  <Table.Th>Data</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>{authRows}</Table.Tbody>
-            </Table>
-          </Stack>
-        </Tabs.Panel>
+  const groups = group(result.replies.map(r => r.reply));
+  const shown = groups.filter(g => only === "all" || g.type === only);
+  const worst = result.replies.find(r => r.reply.Status)?.reply ?? result.replies[0].reply;
+  const signed = result.replies.some(r => r.reply.AD);
+  const count = groups.reduce((n, g) => n + g.records.length, 0);
 
-        <Tabs.Panel value="additional" pt="xs">
-          <Stack>
-            <Text fw={600}>Additional</Text>
-            <Table striped highlightOnHover withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>TTL</Table.Th>
-                  <Table.Th>Data</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>{addRows}</Table.Tbody>
-            </Table>
-          </Stack>
-        </Tabs.Panel>
-
-        <Tabs.Panel value="raw" pt="xs">
-          <JsonInput
-            formatOnBlur
-            validationError="Invalid JSON"
-            autosize
-            minRows={12}
-            value={results ? JSON.stringify(results, null, 2) : ""}
-            readOnly
-          />
-        </Tabs.Panel>
-      </Tabs>
-    </Stack>
+  return (
+    <Workspace>
+      <Group component="form" gap={8} wrap="nowrap" onSubmit={submit}>
+        {field("sm")}
+        {choice("sm")}
+        <Button type="submit" loading={loading}>
+          Look up
+        </Button>
+      </Group>
+      {failed}
+      <Split columns="minmax(0, 1fr)">
+        <Pane
+          label={
+            <SegmentedControl
+              size="xs"
+              value={view}
+              onChange={setView}
+              data={[
+                { value: "records", label: "Records" },
+                { value: "raw", label: "Raw JSON" },
+              ]}
+            />
+          }
+          action={
+            view === "records" &&
+            groups.length > 1 && (
+              <div className={classes.types} role="group" aria-label="Record types">
+                {(["all", ...groups.map(g => g.type)] as const).map(type => (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={only === type}
+                    onClick={() => setOnly(type)}
+                  >
+                    {type === "all" ? "All" : type}
+                  </button>
+                ))}
+              </div>
+            )
+          }
+          footer={[
+            `${count} ${count === 1 ? "record" : "records"} from ${result.resolver}`,
+            signed ? "signed with DNSSEC" : "not signed with DNSSEC",
+          ].join(", ")}
+        >
+          {view === "raw" ? (
+            <MonacoEditor
+              language="json"
+              value={JSON.stringify(
+                Object.fromEntries(result.replies.map(r => [r.type, r.reply])),
+                null,
+                2
+              )}
+              extraOptions={{ readOnly: true }}
+            />
+          ) : shown.length ? (
+            <div className={classes.records}>
+              {shown.map(({ type, records }) => (
+                <section key={type}>
+                  <h2>
+                    {type}
+                    <span>{TYPES[type].text}</span>
+                  </h2>
+                  <ul>
+                    {records.map(r => (
+                      <li key={`${r.name}${r.data}`}>
+                        <div>
+                          {r.data}
+                          {r.name.replace(/\.$/, "") !== result.asked && type !== "PTR" && (
+                            <small>{r.name.replace(/\.$/, "")}</small>
+                          )}
+                        </div>
+                        <span title={`Kept for ${r.TTL} seconds`}>{timeLeft(r.TTL)}</span>
+                        <CopyButton
+                          value={r.data}
+                          variant="subtle"
+                          fullWidth={false}
+                          label="Copy"
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <Empty>{problem(worst, result.asked)}</Empty>
+          )}
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

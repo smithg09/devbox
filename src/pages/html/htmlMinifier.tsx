@@ -1,4 +1,5 @@
-import { Badge, Box, Checkbox, Group, SegmentedControl, Stack } from "@mantine/core";
+import { Pane, Split, Workspace, formatBytes, textFacts } from "@/components/Pane";
+import { Checkbox, Group, SegmentedControl } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CopyButton } from "@/components/CopyButton";
@@ -10,9 +11,10 @@ import estree from "prettier/plugins/estree";
 import html from "prettier/plugins/html";
 import postcss from "prettier/plugins/postcss";
 import { minify as terserMinify } from "terser";
+import { SAMPLE_HTML } from "./sample";
 
 export default function HtmlMinifier() {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(SAMPLE_HTML);
   const [output, setOutput] = useState("");
   const [removeComments, setRemoveComments] = useState(true);
   const [minifyScripts, setMinifyScripts] = useState(true);
@@ -158,7 +160,7 @@ export default function HtmlMinifier() {
   }, [execMode, input, format, minify]);
 
   return (
-    <Stack className="overflow-padding" h="100%">
+    <Workspace>
       <Group gap="xs" dir="row" justify="space-between">
         <Group>
           <SegmentedControl
@@ -174,7 +176,7 @@ export default function HtmlMinifier() {
             <>
               <Checkbox
                 size="xs"
-                label="Remove Comments"
+                label="Remove comments"
                 checked={removeComments}
                 onChange={e => setRemoveComments(e.currentTarget.checked)}
               />
@@ -197,42 +199,22 @@ export default function HtmlMinifier() {
               onChange={e => setFormatEmbedded(e.currentTarget.checked)}
             />
           )}
-          <Badge variant="light">Gzip≈ {gzipSize} B</Badge>
         </Group>
-        <CopyButton
-          fullWidth={false}
-          size="xs"
-          variant="light"
-          value={output}
-          label="Copy Output"
-        />
       </Group>
-      <Group wrap="nowrap" grow style={{ height: "100%", width: "100%" }}>
-        <Box
-          h="100%"
-          w="100%"
-          flex={1}
-          style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}
+      <Split>
+        <Pane label="Source" footer={textFacts(input)}>
+          <MonacoEditor value={input} language="html" setValue={e => setInput(e || "")} />
+        </Pane>
+        <Pane
+          label="Result"
+          footer={
+            (output && `${textFacts(output)}, about ${formatBytes(gzipSize)} with gzip`) || "Empty"
+          }
+          action={<CopyButton fullWidth={false} value={output} label="Copy result" />}
         >
-          <MonacoEditor
-            value={input}
-            language="html"
-            setValue={e => setInput(e || "")}
-            extraOptions={{ automaticLayout: true }}
-          />
-        </Box>
-        <Box
-          h="100%"
-          flex={1}
-          style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}
-        >
-          <MonacoEditor
-            value={output}
-            language="html"
-            extraOptions={{ readOnly: true, automaticLayout: true }}
-          />
-        </Box>
-      </Group>
-    </Stack>
+          <MonacoEditor value={output} language="html" extraOptions={{ readOnly: true }} />
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

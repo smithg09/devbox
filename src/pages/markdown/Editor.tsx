@@ -2,8 +2,8 @@
 import "./markdown.css";
 
 import { MonacoEditor } from "@/components/Monaco/Editor";
-import { Box, Group, ScrollArea } from "@mantine/core";
-import { useEffect, useRef, useState } from "react";
+import { Split } from "@/components/Pane";
+import { useEffect, useRef } from "react";
 
 import "katex/dist/katex.min.css";
 import MdPreview from "./MarkdownPreview";
@@ -23,85 +23,61 @@ const MarkdownEditor = ({
 }) => {
   const previewRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<any>(null);
-  const [lastScrollSource, setLastScrollSource] = useState<"editor" | "preview" | null>(null);
+  // The pane being scrolled leads, and the other one follows. It is a ref because the
+  // listeners are attached once and would only ever see the first value of a state.
+  const leader = useRef<"editor" | "preview" | null>(null);
+  const release = useRef<number>();
 
-  // Handle scroll synchronization
+  const lead = (pane: "editor" | "preview") => {
+    if (leader.current && leader.current !== pane) return false;
+    leader.current = pane;
+    clearTimeout(release.current);
+    release.current = window.setTimeout(() => (leader.current = null), 120);
+    return true;
+  };
+
   const handleEditorScroll = () => {
-    if (!previewRef.current || !editorRef.current || lastScrollSource === "preview") return;
-
     const editor = editorRef.current;
     const preview = previewRef.current;
-
-    try {
-      const editorScrollTop = editor.getScrollTop();
-      const editorScrollHeight = editor.getScrollHeight();
-      const editorHeight = editor.getLayoutInfo().height;
-
-      const scrollRatio = editorScrollTop / (editorScrollHeight - editorHeight);
-      const previewScrollHeight = preview.scrollHeight;
-      const previewHeight = preview.clientHeight;
-
-      const targetScroll = scrollRatio * (previewScrollHeight - previewHeight);
-
-      setLastScrollSource("editor");
-      preview.scrollTop = Math.max(0, targetScroll);
-
-      setTimeout(() => setLastScrollSource(null), 100);
-    } catch (error) {
-      // Ignore scroll sync errors
-    }
+    if (!editor || !preview || !lead("editor")) return;
+    const range = editor.getScrollHeight() - editor.getLayoutInfo().height;
+    if (range <= 0) return;
+    preview.scrollTop =
+      (editor.getScrollTop() / range) * (preview.scrollHeight - preview.clientHeight);
   };
 
   const handlePreviewScroll = () => {
-    if (!previewRef.current || !editorRef.current || lastScrollSource === "editor") return;
-
     const editor = editorRef.current;
     const preview = previewRef.current;
-
-    try {
-      const previewScrollTop = preview.scrollTop;
-      const previewScrollHeight = preview.scrollHeight;
-      const previewHeight = preview.clientHeight;
-
-      const scrollRatio = previewScrollTop / (previewScrollHeight - previewHeight);
-      const editorScrollHeight = editor.getScrollHeight();
-      const editorHeight = editor.getLayoutInfo().height;
-
-      const targetScroll = scrollRatio * (editorScrollHeight - editorHeight);
-
-      setLastScrollSource("preview");
-      editor.setScrollTop(Math.max(0, targetScroll));
-
-      setTimeout(() => setLastScrollSource(null), 100);
-    } catch (error) {
-      // Ignore scroll sync errors
-    }
+    if (!editor || !preview || !lead("preview")) return;
+    const range = preview.scrollHeight - preview.clientHeight;
+    if (range <= 0) return;
+    editor.setScrollTop(
+      (preview.scrollTop / range) * (editor.getScrollHeight() - editor.getLayoutInfo().height)
+    );
   };
 
   useEffect(() => {
     const preview = previewRef.current;
     if (preview) {
-      preview.addEventListener("scroll", handlePreviewScroll);
+      preview.addEventListener("scroll", handlePreviewScroll, { passive: true });
       return () => preview.removeEventListener("scroll", handlePreviewScroll);
     }
   }, [showPreview]);
 
   return (
-    <Group style={{ width: "100%", height: "100%" }} grow gap={0}>
+    <Split columns={showEditor && showPreview ? undefined : "minmax(0, 1fr)"}>
       {showEditor ? (
-        <Box
-          style={{
-            width: showPreview ? "50%" : "100%",
-            height: "100%",
-            borderRight: showPreview ? "1px solid var(--mantine-color-gray-6)" : "none",
-          }}
-        >
+        <div style={{ minHeight: 0, background: "var(--app-field)" }}>
           <MonacoEditor
             setValue={e => setFile(e || "")}
             value={file}
             language="markdown"
             onEditorMounted={editor => {
               editorRef.current = editor;
+              editor.onDidDispose(() => {
+                if (editorRef.current === editor) editorRef.current = null;
+              });
 
               // Disable link opening
               editor.getContribution(
@@ -120,31 +96,19 @@ const MarkdownEditor = ({
               });
             }}
           />
-        </Box>
+        </div>
       ) : null}
       {showPreview ? (
-        <Box style={{ width: showEditor ? "50%" : "100%", height: "100%" }}>
-          <ScrollArea style={{ height: "100%" }} scrollbarSize={8} scrollHideDelay={1000}>
-            <div
-              ref={previewRef}
-              style={{
-                height: "100%",
-                overflow: "auto",
-              }}
-            >
-              <MdPreview
-                source={previewFile ?? file}
-                style={{
-                  padding: "20px",
-                  minHeight: "100%",
-                  lineHeight: "1.6",
-                }}
-              />
-            </div>
-          </ScrollArea>
-        </Box>
+        // Focusable so the arrow keys can scroll it.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div ref={previewRef} tabIndex={0} style={{ minHeight: 0, overflow: "auto" }}>
+          <MdPreview
+            source={previewFile ?? file}
+            style={{ padding: "28px 32px", lineHeight: "1.6" }}
+          />
+        </div>
       ) : null}
-    </Group>
+    </Split>
   );
 };
 

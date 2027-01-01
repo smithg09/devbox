@@ -1,9 +1,11 @@
-import { GraphiQLProvider } from "@graphiql/react";
-
-import { Badge, Group } from "@mantine/core";
+import { Status } from "@/components/Pane";
+import { useMonaco } from "@graphiql/react";
+import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
+import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker.js?worker";
+import GraphQLWorker from "../graphql.worker?worker";
 import { GraphiQL } from "graphiql";
-import React, { useEffect, useMemo, useRef } from "react";
-import { syncGlobalMonacoTheme } from "../../../components/Monaco/utils";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DEVBOX_THEME, defineDevboxTheme } from "../../../components/Monaco/utils";
 import { GraphQLTab } from "../types/graphql";
 import { buildHeadersObject } from "../utils/fetcher";
 
@@ -12,20 +14,51 @@ import "graphiql/style.css";
 interface GraphiQLTabProps {
   tab: GraphQLTab;
   onUpdate: (updates: Partial<GraphQLTab>) => void;
-  onExecute?: () => void;
+}
+
+const THEME = { dark: DEVBOX_THEME, light: DEVBOX_THEME };
+
+/** Gives GraphiQL's own copy of Monaco the app's colours and font. */
+function EditorLook() {
+  const monaco = useMonaco(state => state.monaco);
+  useEffect(() => {
+    if (!monaco) return;
+    defineDevboxTheme(monaco as any);
+    monaco.editor.setTheme(DEVBOX_THEME);
+    const dress = (editor: { updateOptions: (options: object) => void }) =>
+      editor.updateOptions({
+        fontFamily: '"JetBrains Mono Variable", monospace',
+        fontSize: 13,
+        lineHeight: 20,
+      });
+    monaco.editor.getEditors().forEach(dress);
+    const watch = monaco.editor.onDidCreateEditor(dress as any);
+    return () => watch.dispose();
+  }, [monaco]);
+  return null;
 }
 
 export const GraphiQLTab: React.FC<GraphiQLTabProps> = ({ tab, onUpdate }) => {
   const startTimeRef = useRef<number>(0);
 
-  // Sync Monaco theme with GraphiQL when component mounts
+  // GraphiQL runs its own copy of Monaco, which needs to be told where its workers are. The other
+  // editors load theirs another way, so this is taken back when the page closes.
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    // Use a small delay to ensure GraphiQL's Monaco is loaded
-    const timeoutId = setTimeout(() => {
-      syncGlobalMonacoTheme();
-    }, 100);
-
-    return () => clearTimeout(timeoutId);
+    const scope = globalThis as any;
+    const before = scope.MonacoEnvironment;
+    scope.MonacoEnvironment = {
+      getWorker: (_: string, label: string) =>
+        label === "json"
+          ? new JsonWorker()
+          : label === "graphql"
+            ? new GraphQLWorker()
+            : new EditorWorker(),
+    };
+    setReady(true);
+    return () => {
+      scope.MonacoEnvironment = before;
+    };
   }, []);
 
   const fetcher = useMemo(() => {
@@ -94,10 +127,10 @@ export const GraphiQLTab: React.FC<GraphiQLTabProps> = ({ tab, onUpdate }) => {
         if (error instanceof Error) {
           if (error.name === "NotAllowedError" || error.message.includes("CORS")) {
             errorMessage =
-              "CORS error: The GraphQL endpoint doesn't allow requests from this origin. You may need to use a CORS proxy or configure the server to allow cross-origin requests.";
+              "This endpoint doesn't allow requests from here. Its server has to allow other origins (CORS).";
           } else if (error.name === "TypeError" && error.message.includes("Failed to fetch")) {
             errorMessage =
-              "Network error: Unable to reach the GraphQL endpoint. Check the URL and your internet connection.";
+              "Couldn't reach the endpoint. Check the address and your connection. The server may also block requests from other origins (CORS).";
           } else {
             errorMessage = error.message;
           }
@@ -119,13 +152,17 @@ export const GraphiQLTab: React.FC<GraphiQLTabProps> = ({ tab, onUpdate }) => {
     };
   }, [tab.endpoint, tab.headers, onUpdate]);
 
-  if (!fetcher) {
+  if (!fetcher || !ready) {
     return null;
   }
 
   return (
-    <GraphiQLProvider fetcher={fetcher} shouldPersistHeaders={false}>
+    <>
+      <EditorLook />
       <GraphiQL
+        forcedTheme="dark"
+        editorTheme={THEME}
+        shouldPersistHeaders={false}
         defaultEditorToolsVisibility="variables"
         initialQuery={tab.query}
         fetcher={fetcher}
@@ -134,23 +171,14 @@ export const GraphiQLTab: React.FC<GraphiQLTabProps> = ({ tab, onUpdate }) => {
         onEditOperationName={(operationName: string) => onUpdate({ operationName })}
       >
         <GraphiQL.Logo>
-          <Group gap="xs">
-            {tab.response && (
-              <Group gap="xs" mb={4}>
-                <Badge size="sm" variant="light" color={tab.response.errors ? "red" : "green"}>
-                  {tab.response.errors ? "Error" : "Success"}
-                </Badge>
-                <Badge size="sm" variant="light">
-                  {tab.response.duration}ms
-                </Badge>
-                <Badge size="sm" variant="light">
-                  {(tab.response.size / 1024).toFixed(2)}KB
-                </Badge>
-              </Group>
-            )}
-          </Group>
+          {tab.response && (
+            <Status tone={tab.response.errors ? "error" : "on"}>
+              {tab.response.errors ? "Returned errors" : "Done"} in {tab.response.duration} ms,{" "}
+              {(tab.response.size / 1024).toFixed(1)} KB
+            </Status>
+          )}
         </GraphiQL.Logo>
       </GraphiQL>
-    </GraphiQLProvider>
+    </>
   );
 };

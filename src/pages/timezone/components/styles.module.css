@@ -1,81 +1,140 @@
-.sliderTrack {
-  background-color: transparent;
-  &::before {
-    background-color: transparent !important;
-  }
+.board {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-top: 0 !important;
 }
-
-.sliderTicks {
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 0;
-  margin-left: 1.5px;
-  margin-right: 1.5px;
-  pointer-events: none;
-  height: 12px;
-  display: flex;
-  width: 100%;
+.row {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
   align-items: center;
-  flex-direction: row;
+  gap: 28px;
+  padding: 20px 12px 20px 4px;
+  border-bottom: 1px solid var(--app-rule);
 }
-
-.sliderTick {
-  width: calc(1.04167%);
-  border-color: var(--mantine-color-dark-2);
-  border-left-width: 1px;
-  border-left-style: solid;
-  height: 100%;
+.row:first-child {
+  padding-block: 16px;
 }
-
-.sliderTickMinor {
-  width: calc(1.04167%);
-  border-color: var(--mantine-color-dark-2);
-  border-left-width: 1px;
-  border-left-style: solid;
-  height: 60%;
-}
-
-.sliderMark {
-  display: none !important;
-}
-
-.sliderMarkWrapper {
-  margin-top: 12px;
-}
-
-.slideBar {
-  background-color: transparent !important;
-}
-
-.slideThumb {
-  background-color: var(--mantine-color-gray-4) !important;
-  width: 24px !important;
-  height: 24px !important;
+.hint {
   margin: 0;
-  border: none;
+  font-size: 13px;
+  color: var(--app-soft);
 }
-.slideThumb:hover {
-  background-color: var(--mantine-color-gray-1) !important;
-}
-
-.sliderMarkLabel {
-  color: var(--mantine-color-dark-2) !important;
+/* The thumb's centre lines up with the marker in the rows below. */
+.slider {
+  margin-right: calc(100% / 96);
 }
 
-.sliderBar {
-  background-color: transparent !important;
+.place {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+.place > div:first-child {
+  min-width: 0;
+}
+.place h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 620;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fff;
+}
+.place p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--app-soft);
+}
+.place time {
+  flex: none;
+  font-size: 27px;
+  font-weight: 640;
+  font-stretch: 104%;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.actions {
+  position: absolute;
+  top: -15px;
+  right: 0;
+  opacity: 0;
+}
+.row:hover .actions,
+.actions:focus-within {
+  opacity: 1;
 }
 
-.timeSeparator {
-  animation: blink-animation 1s linear infinite;
+.hours {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  border-radius: 9px;
+}
+.hours button {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  font: 540 12.5px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.hours button:first-child {
+  border-radius: 9px 0 0 9px;
+}
+.hours button:nth-child(24) {
+  border-radius: 0 9px 9px 0;
+}
+.hours [data-part="night"] {
+  color: var(--mantine-color-dark-2);
+  background: #171717;
+}
+.hours [data-part="edge"] {
+  color: var(--mantine-color-dark-1);
+  background: #333;
+}
+.hours [data-part="day"] {
+  color: #fff;
+  background: #49549a;
+}
+.hours [data-midnight] {
+  box-shadow: inset 2px 0 0 #ffffff59;
+}
+.hours button:hover {
+  filter: brightness(1.25);
+}
+.hours i {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #fff;
+  pointer-events: none;
+}
+.draft {
+  padding: 20px 12px 20px 4px;
+  border-bottom: 1px solid var(--app-rule);
 }
 
-@keyframes blink-animation {
-  0% {
+@media (max-width: 1080px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .actions {
+    position: static;
+    padding: 0;
+    background: none;
     opacity: 1;
   }
-  50% {
-    opacity: 0;
+  .place time {
+    margin-left: auto;
   }
 }

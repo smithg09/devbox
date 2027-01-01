@@ -1,6 +1,8 @@
+import { receive } from "@/utils/handoff";
+import { Pane, Split, Workspace } from "@/components/Pane";
 import { CopyButton } from "@/components/CopyButton";
 import { MonacoEditor } from "@/components/Monaco/Editor";
-import { Box, Group, Stack, Switch } from "@mantine/core";
+import { Switch } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
 
 const input = `<h1>HTML and CSS Preview</h2>
@@ -16,8 +18,9 @@ p {
 `;
 
 export default function HtmlPreview() {
-  const [htmlCode, setHtmlCode] = useState(input);
-  const [cssCode, setCssCode] = useState(cssInput);
+  const [pasted] = useState(() => receive("/html-preview"));
+  const [htmlCode, setHtmlCode] = useState(pasted ?? input);
+  const [cssCode, setCssCode] = useState(pasted ? "" : cssInput);
   const [darkPreview, setDarkPreview] = useState(false);
   const [wrap, setWrap] = useState(true);
 
@@ -42,64 +45,69 @@ export default function HtmlPreview() {
   }, [htmlCode, cssCode]);
 
   return (
-    <Stack className="overflow-padding overflow-auto" h="100%" gap="xs">
-      <Group gap="xs" justify="space-between">
-        <Group>
-          <Switch
-            size="xs"
-            checked={wrap}
-            label="Word Wrap"
-            onChange={e => setWrap(e.currentTarget.checked)}
-          />
-          <Switch
-            size="xs"
-            checked={!darkPreview}
-            label="Switch Output Theme"
-            onChange={() => setDarkPreview(p => !p)}
-          />
-        </Group>
-        <CopyButton
-          fullWidth={false}
-          value={`${htmlCode}<style>${cssCode}</style>`}
-          variant="light"
-          size="xs"
-          label="Copy"
-        />
-      </Group>
-      <Group h="100%" wrap="nowrap" grow align="stretch" gap="xs">
-        <Stack gap={8}>
-          <Box style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }} h="100%">
+    <Workspace>
+      <Split>
+        <Split rows="minmax(0, 1fr) minmax(0, 1fr)">
+          <Pane
+            label="HTML"
+            action={
+              <Switch
+                size="xs"
+                checked={wrap}
+                label="Wrap lines"
+                onChange={e => setWrap(e.currentTarget.checked)}
+              />
+            }
+          >
             <MonacoEditor
               value={htmlCode}
               setValue={e => setHtmlCode((e as string) || "")}
               language="html"
-              extraOptions={{ wordWrap: wrap ? "on" : "off", automaticLayout: true }}
+              extraOptions={{ wordWrap: wrap ? "on" : "off" }}
             />
-          </Box>
-          <Box style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }} h="100%">
+          </Pane>
+          <Pane label="CSS">
             <MonacoEditor
               value={cssCode}
               setValue={e => setCssCode((e as string) || "")}
               language="css"
-              extraOptions={{ wordWrap: wrap ? "on" : "off", automaticLayout: true }}
+              extraOptions={{ wordWrap: wrap ? "on" : "off" }}
             />
-          </Box>
-        </Stack>
-        <div
-          style={{
-            flex: 1,
-            padding: 12,
-            overflow: "auto",
-            background: darkPreview ? "#191919" : "#fff",
-            color: darkPreview ? "#ddd" : "inherit",
-            borderRadius: "var(--mantine-radius-md)",
-            position: "relative",
-          }}
+          </Pane>
+        </Split>
+        <Pane
+          label="Preview"
+          action={
+            <>
+              <Switch
+                size="xs"
+                checked={darkPreview}
+                label="Dark page"
+                onChange={() => setDarkPreview(p => !p)}
+              />
+              <CopyButton
+                fullWidth={false}
+                value={`${htmlCode}<style>${cssCode}</style>`}
+                label="Copy HTML and CSS"
+              />
+            </>
+          }
         >
-          {/* Host element for shadow root */}
-          <div ref={hostRef} style={{ all: "initial", display: "block" }} />
-        </div>
-      </Group>
-    </Stack>
+          <div
+            style={{
+              boxSizing: "border-box",
+              height: "100%",
+              padding: 16,
+              overflow: "auto",
+              background: darkPreview ? "#181818" : "#fff",
+              color: darkPreview ? "#ececec" : "#000",
+            }}
+          >
+            {/* Host element for shadow root */}
+            <div ref={hostRef} style={{ all: "initial", display: "block" }} />
+          </div>
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

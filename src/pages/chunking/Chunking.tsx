@@ -1,17 +1,14 @@
 import {
-  Badge,
-  Button,
-  Group,
-  NumberInput,
-  Paper,
-  ScrollArea,
-  SegmentedControl,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-  Title,
-} from "@mantine/core";
+  Empty,
+  Pane,
+  PaneText,
+  PickList,
+  PickRow,
+  Split,
+  textFacts,
+  Workspace,
+} from "@/components/Pane";
+import { Button, Group, NumberInput, SegmentedControl, Text, TextInput } from "@mantine/core";
 import { useState } from "react";
 import { TbScissors } from "react-icons/tb";
 import {
@@ -84,141 +81,107 @@ export default function Chunking() {
   const maxTokens = chunks.length > 0 ? Math.max(...chunks.map(c => c.tokenCount)) : 0;
 
   return (
-    <Stack className="overflow-padding" h="100%" gap="sm">
-      <Group gap="xs">
-        <TbScissors size={18} />
-        <Title order={4}>Chunking Playground</Title>
+    <Workspace>
+      <Group gap={12} align="flex-end">
+        <SegmentedControl
+          size="xs"
+          aria-label="Strategy"
+          value={strategy}
+          onChange={v => setStrategy(v as ChunkStrategy)}
+          data={[
+            { label: "Fixed", value: "fixed" },
+            { label: "Sentence", value: "sentence" },
+            { label: "Recursive", value: "recursive" },
+            { label: "Semantic", value: "semantic" },
+          ]}
+        />
+        <NumberInput
+          label="Chunk tokens"
+          value={chunkSize}
+          onChange={v => setChunkSize(Number(v))}
+          min={10}
+          max={4096}
+          size="xs"
+          w={104}
+        />
+        <NumberInput
+          label="Overlap tokens"
+          value={overlap}
+          onChange={v => setOverlap(Number(v))}
+          min={0}
+          max={512}
+          size="xs"
+          w={104}
+        />
+        {strategy === "recursive" && (
+          <TextInput
+            label="Split at, in order"
+            value={separatorsStr}
+            onChange={e => setSeparatorsStr(e.currentTarget.value)}
+            size="xs"
+            style={{ flex: 1, minWidth: 120 }}
+            styles={{ input: { fontFamily: "var(--mono)" } }}
+          />
+        )}
       </Group>
-
-      <Group align="start" h="100%" gap="md" wrap="nowrap" style={{ flex: 1, overflow: "hidden" }}>
-        <Stack w={340} gap="sm" h="100%" style={{ overflow: "hidden" }}>
-          <ScrollArea style={{ flex: 1 }} type="auto">
-            <Stack gap="sm" pr={4}>
-              <Stack gap="xs">
-                <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-                  Strategy
-                </Text>
-                <SegmentedControl
-                  size="xs"
-                  value={strategy}
-                  onChange={v => setStrategy(v as ChunkStrategy)}
-                  data={[
-                    { label: "Fixed", value: "fixed" },
-                    { label: "Sentence", value: "sentence" },
-                    { label: "Recursive", value: "recursive" },
-                    { label: "Semantic", value: "semantic" },
-                  ]}
-                />
-              </Stack>
-              <Group gap="xs">
-                <NumberInput
-                  label="Chunk size (tokens)"
-                  value={chunkSize}
-                  onChange={v => setChunkSize(Number(v))}
-                  min={10}
-                  max={4096}
-                  size="xs"
-                  style={{ flex: 1 }}
-                />
-                <NumberInput
-                  label="Overlap (tokens)"
-                  value={overlap}
-                  onChange={v => setOverlap(Number(v))}
-                  min={0}
-                  max={512}
-                  size="xs"
-                  style={{ flex: 1 }}
-                />
-              </Group>
-              {strategy === "recursive" && (
-                <TextInput
-                  label="Separators (comma-separated)"
-                  value={separatorsStr}
-                  onChange={e => setSeparatorsStr(e.currentTarget.value)}
-                  size="xs"
-                  styles={{ input: { fontFamily: "monospace" } }}
-                  description="Use \\n for newline, \\n\\n for paragraph"
-                />
-              )}
-              <Button size="sm" variant="filled" onClick={run}>
-                Chunk it
-              </Button>
-              <Textarea
-                label="Document"
-                value={text}
-                onChange={e => setText(e.currentTarget.value)}
-                minRows={10}
-                autosize
-                styles={{ input: { fontFamily: "monospace", fontSize: 12 } }}
-              />
-            </Stack>
-          </ScrollArea>
-        </Stack>
-
-        <Stack style={{ flex: 1, height: "100%" }} gap="sm">
-          {chunks.length > 0 && (
-            <Group gap="md">
-              <Badge size="sm" variant="outline">
-                {chunks.length} chunks
-              </Badge>
-              <Badge size="sm" variant="outline" color="blue">
-                avg {avgTokens} tokens
-              </Badge>
-              <Badge size="sm" variant="outline" color="green">
-                min {minTokens}
-              </Badge>
-              <Badge size="sm" variant="outline" color="orange">
-                max {maxTokens}
-              </Badge>
-            </Group>
-          )}
-          <ScrollArea style={{ flex: 1 }}>
-            <Stack gap={6}>
-              {chunks.length === 0 ? (
-                <Text size="sm" c="dimmed" ta="center" mt="xl">
-                  Paste a document and click Chunk it to see results
-                </Text>
-              ) : (
-                chunks.map(chunk => (
-                  <Paper
-                    key={chunk.index}
-                    p="sm"
-                    radius="sm"
-                    withBorder
-                    style={{
-                      cursor: "pointer",
-                      borderColor:
-                        selectedIdx === chunk.index ? "var(--mantine-color-blue-5)" : undefined,
-                    }}
-                    onClick={() => setSelectedIdx(selectedIdx === chunk.index ? null : chunk.index)}
-                  >
-                    <Group justify="space-between" mb={4}>
-                      <Badge size="xs" variant="light">
-                        #{chunk.index + 1}
-                      </Badge>
-                      <Group gap="xs">
-                        <Badge size="xs" color="blue" variant="dot">
-                          {chunk.tokenCount} tokens
-                        </Badge>
-                        <Badge size="xs" color="gray" variant="dot">
-                          {chunk.charCount} chars
-                        </Badge>
-                      </Group>
-                    </Group>
-                    <Text
-                      size="xs"
-                      style={{ fontFamily: "monospace", whiteSpace: "pre-wrap" }}
-                      lineClamp={selectedIdx === chunk.index ? undefined : 3}
-                    >
-                      {chunk.text}
+      <Split>
+        <Pane
+          label="Document"
+          action={
+            <Button size="xs" onClick={run}>
+              Split document
+            </Button>
+          }
+          footer={textFacts(text)}
+        >
+          <PaneText
+            aria-label="Document"
+            value={text}
+            onChange={e => setText(e.currentTarget.value)}
+          />
+        </Pane>
+        <Pane
+          label="Chunks"
+          footer={
+            chunks.length > 0
+              ? `${chunks.length} chunks, ${minTokens} to ${maxTokens} tokens each, ${avgTokens} on average`
+              : undefined
+          }
+        >
+          {chunks.length === 0 ? (
+            <Empty icon={<TbScissors />}>
+              Split the document to see each chunk with its token count.
+            </Empty>
+          ) : (
+            <PickList>
+              {chunks.map(chunk => (
+                <PickRow
+                  key={chunk.index}
+                  selected={selectedIdx === chunk.index}
+                  onClick={() => setSelectedIdx(selectedIdx === chunk.index ? null : chunk.index)}
+                >
+                  <Text size="xs" c="dimmed" mb={4}>
+                    <Text span inherit fw={620} c="white">
+                      {chunk.index + 1}
                     </Text>
-                  </Paper>
-                ))
-              )}
-            </Stack>
-          </ScrollArea>
-        </Stack>
-      </Group>
-    </Stack>
+                    {"  "}
+                    {chunk.tokenCount} tokens, {chunk.charCount} characters
+                  </Text>
+                  <Text
+                    fz={12.5}
+                    lh={1.6}
+                    ff="var(--mono)"
+                    style={{ whiteSpace: "pre-wrap" }}
+                    lineClamp={selectedIdx === chunk.index ? undefined : 3}
+                  >
+                    {chunk.text}
+                  </Text>
+                </PickRow>
+              ))}
+            </PickList>
+          )}
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

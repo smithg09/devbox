@@ -1,24 +1,48 @@
+/* Same tokens as the DevBox website (devbox-web/src/app.css). */
+:root {
+  --app: #242424;
+  --app-side: #1b1b1b;
+  --app-field: #181818;
+  --app-raised: #2a2a2a;
+  --app-pop: #2b2b2b;
+  --app-line: #3a3a3a;
+  --app-rule: #ffffff14;
+  --app-soft: #a9a9a9;
+
+  /* Indigo: the face and edge go together, light on top and dark around, like a real key. */
+  --key-face: linear-gradient(#5264c9, #3d4eb0);
+  --key-face-hover: linear-gradient(#5b6dd3, #4455ba);
+  --key-edge:
+    inset 0 1px 0 #a9b4f05c, inset 0 0 0 1px #ffffff14, 0 0 0 1px #0000008c, 0 2px 4px #00000059;
+  --danger-face: linear-gradient(#c4503e, #a33a2a);
+  --danger-face-hover: linear-gradient(#d05c49, #ae4232);
+  --tint: #b5bde7;
+  --tint-strong: #7f90ea;
+  --focus: #9fb0ff;
+
+  --control: #ffffff12;
+  --control-hover: #ffffff21;
+  --control-edge: inset 0 1px 0 #ffffff14, inset 0 0 0 1px #ffffff12;
+
+  /* Syntax, shared by Monaco and the plain-HTML viewers. */
+  --code-key: #9fb0ff;
+  --code-string: #8fdcb4;
+  --code-number: #8fd0ff;
+  --code-word: #f7a3c0;
+  --code-error: #ffa796;
+
+  --sans: "Archivo Variable", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
 html,
 body {
   margin: 0;
-  font-family:
-    "Geist",
-    sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    "Roboto",
-    "Oxygen",
-    "Ubuntu",
-    "Cantarell",
-    "Fira Sans",
-    "Droid Sans",
-    "Helvetica Neue",
-    sans-serif;
+  font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: normal;
-  font-variation-settings: normal;
+  color-scheme: dark;
   height: 100vh;
 }
 
@@ -27,20 +51,31 @@ html,
   overscroll-behavior: none;
 }
 
+/* The desktop window is see-through behind the sidebar. The browser has nothing behind it. */
 body {
+  background: var(--app-side);
+}
+html.tauri,
+html.tauri body {
   background: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: rgba(26, 26, 25, 0.5) !important;
-  }
+::selection {
+  background: #4a5bbf;
+  color: #fff;
 }
 
-@media (prefers-color-scheme: light) {
-  body {
-    background: rgba(26, 26, 25) !important;
-  }
+:focus-visible {
+  outline: 2px solid #c9d2ff;
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-stretch: 112%;
+  letter-spacing: -0.012em;
 }
 
 .dragble-state {
@@ -54,18 +89,22 @@ body {
   left: 0;
   z-index: 999999999;
 }
+html:not(.tauri) .dragble-state {
+  display: none;
+}
 
 .overflow-auto {
   overflow: auto;
 }
 
 .overflow-padding {
-  padding: 20px;
-  padding-top: 1rem;
+  padding: 26px 24px 24px;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, "Courier New", monospace;
+code,
+pre,
+kbd {
+  font-family: var(--mono);
 }
 
 #root {
@@ -77,32 +116,32 @@ code {
   display: none;
 }
 
+/* The route change waits for these to end, so reduced motion shortens them rather than removing them. */
 .transitionIn {
-  animation: 0.2s fadeIn forwards;
+  animation: pageIn 0.18s var(--ease) forwards;
 }
-
 .transitionOut {
-  animation: 0.2s fadeOut forwards;
+  animation: pageOut 0.08s linear forwards;
 }
-
-@keyframes fadeIn {
+@keyframes pageIn {
   from {
     opacity: 0;
-    transform: translate(0px, -10px);
+    transform: translateY(6px);
   }
+}
+@keyframes pageOut {
   to {
-    opacity: 1;
-    transform: translate(0px, 0px);
+    opacity: 0;
   }
 }
 
-@keyframes fadeOut {
-  from {
-    opacity: 1;
-    transform: translate(0px, 0px);
-  }
-  to {
-    transform: translate(0px, -10px);
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }
