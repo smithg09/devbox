@@ -23,7 +23,7 @@ const DASHBOARD = { id: "dashboard", to: "/dashboard", icon: <BsHouse />, text: 
 const SETTINGS = { id: "settings", to: "/settings", icon: <BsGear />, text: "Settings" };
 const DOWNLOAD = {
   id: "download",
-  to: APP_CONFIG.RELEASES_URL,
+  to: `${APP_CONFIG.RELEASES_URL}/latest`,
   icon: <BsDownload />,
   text: "Download the app",
 };
@@ -88,17 +88,22 @@ export const Sidebar = ({ collapsed, setCollapsed }: Props) => {
   );
 
   const handleNavigation = useCallback((path: string) => nav(path), [nav]);
-  const openDownload = useCallback((url: string) => window.open(url, "_blank"), []);
 
-  const row = (tool: React.ComponentProps<typeof Tool>["tool"], onOpen = handleNavigation) =>
+  const row = (tool: React.ComponentProps<typeof Tool>["tool"], external = false) =>
     collapsed ? (
       <Tooltip label={tool.text} key={tool.id} position="right" openDelay={0}>
         <div>
-          <Tool tool={tool} handleNavigation={onOpen} collapsed />
+          <Tool tool={tool} handleNavigation={handleNavigation} external={external} collapsed />
         </div>
       </Tooltip>
     ) : (
-      <Tool key={tool.id} tool={tool} showDescription={showDescription} handleNavigation={onOpen} />
+      <Tool
+        key={tool.id}
+        tool={tool}
+        showDescription={showDescription}
+        handleNavigation={handleNavigation}
+        external={external}
+      />
     );
 
   const renderTools = () => {
@@ -215,7 +220,7 @@ export const Sidebar = ({ collapsed, setCollapsed }: Props) => {
       </div>
 
       <div className={classes.footer}>
-        {!isTauri() && row(DOWNLOAD, openDownload)}
+        {!isTauri() && row(DOWNLOAD, true)}
         {row(SETTINGS)}
       </div>
     </nav>

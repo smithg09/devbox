@@ -6,24 +6,24 @@ import { SidebarTool } from "./types";
 
 type ToolProps = {
   tool: Pick<SidebarTool, "id" | "to" | "icon" | "text" | "description">;
-  handleNavigation: (to: string) => void;
+  handleNavigation?: (to: string) => void;
+  /** Leaves DevBox. A real link, because browsers can block windows opened by a script. */
+  external?: boolean;
   showDescription?: boolean;
   collapsed?: boolean;
 };
 
-const Tool = ({ tool, showDescription, handleNavigation, collapsed }: ToolProps) => {
+const Tool = ({ tool, showDescription, handleNavigation, collapsed, external }: ToolProps) => {
   const location = useLocation();
   const active = location.pathname === tool.to;
 
-  return (
-    <button
-      type="button"
-      className={cx(classes.item, { [classes.collapsedItem]: collapsed })}
-      onClick={() => handleNavigation(tool.to)}
-      title={collapsed ? undefined : tool.description}
-      aria-label={collapsed ? tool.text : undefined}
-      aria-current={active ? "page" : undefined}
-    >
+  const shared = {
+    className: cx(classes.item, { [classes.collapsedItem]: collapsed }),
+    title: collapsed ? undefined : tool.description,
+    "aria-label": collapsed ? tool.text : undefined,
+  };
+  const content = (
+    <>
       <span className={classes.tile} aria-hidden>
         {tool.icon}
       </span>
@@ -35,6 +35,24 @@ const Tool = ({ tool, showDescription, handleNavigation, collapsed }: ToolProps)
           )}
         </span>
       )}
+    </>
+  );
+
+  if (external) {
+    return (
+      <a {...shared} href={tool.to} target="_blank" rel="noopener noreferrer">
+        {content}
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      {...shared}
+      onClick={() => handleNavigation?.(tool.to)}
+      aria-current={active ? "page" : undefined}
+    >
+      {content}
     </button>
   );
 };

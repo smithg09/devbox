@@ -36,11 +36,6 @@ export const WebInterstitial = () => {
     setOpened(false);
   };
 
-  const download = () => {
-    window.open(APP_CONFIG.RELEASES_URL + "/latest", "_blank", "noopener,noreferrer");
-    close();
-  };
-
   if (isTauri()) return null;
 
   return (
@@ -68,7 +63,15 @@ export const WebInterstitial = () => {
             <Button variant="subtle" onClick={close}>
               Stay on the web
             </Button>
-            <Button onClick={download}>Download app</Button>
+            <Button
+              component="a"
+              href={`${APP_CONFIG.RELEASES_URL}/latest`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={close}
+            >
+              Download app
+            </Button>
           </Group>
         </Group>
       </Stack>
