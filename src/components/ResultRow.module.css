@@ -1,0 +1,23 @@
+.row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--app-rule);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.label {
+  font-size: 13px;
+  color: var(--app-soft);
+}
+.value {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

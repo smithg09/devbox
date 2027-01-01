@@ -1,0 +1,117 @@
+.builder {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 34px 24px 28px !important;
+}
+/* The sentence is the answer, so it is the largest plain text on the screen. */
+.meaning {
+  max-width: 34em;
+  margin: 0;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 640;
+  font-stretch: 108%;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff;
+}
+.meaning[data-invalid] {
+  color: var(--mantine-color-red-3);
+}
+.expression {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  padding: 14px 20px;
+  font: 600 27px/1.3 var(--mono);
+  text-align: center;
+  color: var(--code-key);
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  outline: 0;
+  background: var(--app-field);
+}
+.expression:focus {
+  border-color: var(--focus);
+}
+.expression[aria-invalid="true"] {
+  color: var(--mantine-color-red-3);
+}
+.details {
+  margin: -6px 0 0;
+  font-size: 13px;
+  color: var(--app-soft);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(100%, 620px);
+  margin: 0;
+  text-align: center;
+}
+.fields > div {
+  padding: 0 6px;
+}
+.fields > div + div {
+  border-left: 1px solid var(--app-rule);
+}
+.fields dt {
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--mantine-color-dark-1);
+}
+.fields dd {
+  margin: 0;
+}
+.fields dd:nth-of-type(1) {
+  margin: 3px 0;
+  font: 600 16px/1.4 var(--mono);
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fields dd:nth-of-type(2) {
+  font-size: 12px;
+  color: var(--app-soft);
+}
+
+.runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.runs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--app-rule);
+}
+.runs li:last-child {
+  border: 0;
+}
+.runs time {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.runs span {
+  font-size: 13px;
+  color: var(--app-soft);
+}
+
+.examples {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 6px;
+  background: var(--app);
+}
+.example {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13.5px;
+}
+.example code {
+  color: var(--code-key);
+}

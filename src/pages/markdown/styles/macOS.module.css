@@ -2,7 +2,7 @@
 
 .container {
   height: 100vh;
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  background: var(--mantine-color-dark-7);
   font-family:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
 }
@@ -25,7 +25,7 @@
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 500;
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-3));
+  color: var(--mantine-color-dark-1);
   cursor: pointer;
   transition: all 0.15s ease;
   backdrop-filter: blur(10px);
@@ -66,12 +66,12 @@
   flex: 1;
   display: flex;
   height: calc(100vh - 60px);
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  background: var(--mantine-color-dark-7);
 }
 
 .editorPanel {
   flex: 1;
-  background: light-dark(white, var(--mantine-color-dark-6));
+  background: var(--mantine-color-dark-6);
   border-right: 1px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
   display: flex;
   flex-direction: column;
@@ -79,7 +79,7 @@
 
 .previewPanel {
   flex: 1;
-  background: light-dark(white, var(--mantine-color-dark-6));
+  background: var(--mantine-color-dark-6);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -91,7 +91,7 @@
   padding: 24px;
   line-height: 1.6;
   font-size: 16px;
-  color: light-dark(var(--mantine-color-gray-8), var(--mantine-color-gray-3));
+  color: var(--mantine-color-dark-1);
 }
 
 .statusBar {
@@ -102,7 +102,7 @@
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-gray-5));
+  color: var(--mantine-color-dark-2);
   backdrop-filter: blur(10px);
 }
 
@@ -156,20 +156,20 @@
   font-weight: 600;
   margin-top: 1.5em;
   margin-bottom: 0.5em;
-  color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-1));
+  color: var(--mantine-color-dark-0);
 }
 
 .previewContent h1 {
   font-size: 2.5em;
   font-weight: 700;
-  border-bottom: 2px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-gray-7));
+  border-bottom: 2px solid var(--mantine-color-dark-4);
   padding-bottom: 0.3em;
 }
 
 .previewContent h2 {
   font-size: 2em;
   font-weight: 600;
-  border-bottom: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-gray-7));
+  border-bottom: 1px solid var(--mantine-color-dark-4);
   padding-bottom: 0.3em;
 }
 
@@ -187,7 +187,7 @@
 
 .previewContent h6 {
   font-size: 1em;
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-4));
+  color: var(--mantine-color-dark-1);
 }
 
 .previewContent p {
@@ -231,7 +231,7 @@
   width: 100%;
   border-collapse: collapse;
   margin: 1.5em 0;
-  background: light-dark(white, var(--mantine-color-dark-6));
+  background: var(--mantine-color-dark-6);
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -241,13 +241,13 @@
 .previewContent td {
   padding: 0.75em 1em;
   text-align: left;
-  border-bottom: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-gray-7));
+  border-bottom: 1px solid var(--mantine-color-dark-4);
 }
 
 .previewContent th {
-  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  background: var(--mantine-color-dark-5);
   font-weight: 600;
-  color: light-dark(var(--mantine-color-gray-8), var(--mantine-color-gray-2));
+  color: var(--mantine-color-dark-0);
 }
 
 .previewContent ul,
@@ -264,7 +264,7 @@
 .previewContent hr {
   border: none;
   height: 1px;
-  background: light-dark(var(--mantine-color-gray-3), var(--mantine-color-gray-7));
+  background: var(--mantine-color-dark-4);
   margin: 2em 0;
 }
 

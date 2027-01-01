@@ -1,18 +1,9 @@
+import { receive } from "@/utils/handoff";
 import { saveBinaryToFile, saveDataToFile } from "@/utils/functions";
 import { MonacoEditor } from "@/components/Monaco/Editor";
-import {
-  ActionIcon,
-  Box,
-  Button,
-  Group,
-  ScrollArea,
-  SegmentedControl,
-  Stack,
-  Text,
-  Tooltip,
-} from "@mantine/core";
+import { Pane, Split, Status, textFacts, Workspace } from "@/components/Pane";
+import { Button, SegmentedControl, Text } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
-import { BsDownload } from "react-icons/bs";
 
 const DIAGRAM_TEMPLATES: Record<string, string> = {
   flowchart: `flowchart TD
@@ -54,7 +45,7 @@ const DIAGRAM_TEMPLATES: Record<string, string> = {
 
 export default function MermaidEditor() {
   const [diagramType, setDiagramType] = useState("flowchart");
-  const [code, setCode] = useState(DIAGRAM_TEMPLATES.flowchart);
+  const [code, setCode] = useState(() => receive("/mermaid") ?? DIAGRAM_TEMPLATES.flowchart);
   const [error, setError] = useState<string | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   // Store latest code in a ref so the debounced effect always reads fresh value.
@@ -81,7 +72,26 @@ export default function MermaidEditor() {
       // parse failure cannot poison this path.
       try {
         const { default: mermaid } = await import("mermaid");
-        mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "loose" });
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: "base",
+          securityLevel: "loose",
+          fontFamily: "ui-sans-serif, system-ui, Helvetica, Arial, sans-serif",
+          themeVariables: {
+            darkMode: true,
+            background: "#171717",
+            primaryColor: "#2c3050",
+            primaryBorderColor: "#7f90f2",
+            primaryTextColor: "#ffffff",
+            secondaryColor: "#333333",
+            tertiaryColor: "#262626",
+            lineColor: "#a8a8a8",
+            textColor: "#e6e6e6",
+            edgeLabelBackground: "#262626",
+            noteBkgColor: "#333333",
+            noteTextColor: "#e6e6e6",
+          },
+        });
 
         // Validate syntax first via parse() which uses a separate code path.
         // If this throws we show the error WITHOUT touching the render pipeline,
@@ -156,51 +166,33 @@ export default function MermaidEditor() {
   };
 
   return (
-    <Stack className="overflow-padding" h="100%" gap={8}>
-      <Group justify="space-between" wrap="nowrap">
-        <SegmentedControl
-          size="xs"
-          value={diagramType}
-          onChange={handleTypeChange}
-          data={[
-            { label: "Flowchart", value: "flowchart" },
-            { label: "Sequence", value: "sequence" },
-            { label: "ER", value: "er" },
-            { label: "Gitgraph", value: "gitgraph" },
-          ]}
-        />
-        <Group gap="xs">
-          <Tooltip label="Export SVG">
-            <ActionIcon variant="light" onClick={exportSvg}>
-              <BsDownload size={14} />
-            </ActionIcon>
-          </Tooltip>
-          <Button
-            size="xs"
-            variant="light"
-            leftSection={<BsDownload size={12} />}
-            onClick={exportPng}
-          >
-            PNG
-          </Button>
-          <Button
-            size="xs"
-            variant="light"
-            leftSection={<BsDownload size={12} />}
-            onClick={exportSvg}
-          >
-            SVG
-          </Button>
-        </Group>
-      </Group>
-      <Group
-        h="100%"
-        wrap="nowrap"
-        align="start"
-        gap={0}
-        style={{ borderRadius: 8, overflow: "hidden", flex: 1 }}
-      >
-        <Box style={{ flex: 1, height: "100%" }}>
+    <Workspace>
+      <Split>
+        <Pane
+          label={
+            <SegmentedControl
+              size="xs"
+              aria-label="Start from an example"
+              value={diagramType}
+              onChange={handleTypeChange}
+              data={[
+                { label: "Flowchart", value: "flowchart" },
+                { label: "Sequence", value: "sequence" },
+                { label: "Entities", value: "er" },
+                { label: "Git graph", value: "gitgraph" },
+              ]}
+            />
+          }
+          footer={
+            error ? (
+              <Text span inherit c="red.3" role="alert">
+                {error}
+              </Text>
+            ) : (
+              textFacts(code)
+            )
+          }
+        >
           <MonacoEditor
             language="markdown"
             width="100%"
@@ -208,36 +200,35 @@ export default function MermaidEditor() {
             value={code}
             setValue={v => triggerRender(v || "")}
           />
-        </Box>
-        <Box
-          style={{
-            flex: 1,
-            height: "100%",
-            borderLeft: "1px solid var(--mantine-color-dark-4)",
-            position: "relative",
-          }}
-          bg="dark.8"
+        </Pane>
+        <Pane
+          label={<>Diagram {error && <Status tone="error">Showing the last valid one</Status>}</>}
+          action={
+            <>
+              <Button size="xs" variant="light" onClick={exportPng}>
+                Save PNG
+              </Button>
+              <Button size="xs" variant="light" onClick={exportSvg}>
+                Save SVG
+              </Button>
+            </>
+          }
         >
-          {/* Always mounted so previewRef is never null when a render completes */}
-          <ScrollArea h="100%" p="md" style={{ display: error ? "none" : "block" }}>
-            <div ref={previewRef} style={{ display: "flex", justifyContent: "center" }} />
-          </ScrollArea>
-          {error && (
-            <Stack p="md" gap="xs">
-              <Text size="xs" c="red" fw={600}>
-                Syntax error
-              </Text>
-              <Text
-                size="xs"
-                c="dimmed"
-                style={{ fontFamily: "monospace", whiteSpace: "pre-wrap" }}
-              >
-                {error}
-              </Text>
-            </Stack>
-          )}
-        </Box>
-      </Group>
-    </Stack>
+          {/* Stays mounted so a finished render always has somewhere to go. */}
+          <div
+            ref={previewRef}
+            style={{
+              boxSizing: "border-box",
+              display: "grid",
+              placeItems: "center",
+              height: "100%",
+              overflow: "auto",
+              padding: 24,
+              opacity: error ? 0.45 : 1,
+            }}
+          />
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

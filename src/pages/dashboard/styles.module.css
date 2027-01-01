@@ -1,105 +1,233 @@
-.recentCard {
-  cursor: pointer;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: 6px;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.06s ease;
+.page {
+  height: 100%;
+  overflow: auto;
+}
+.inner {
+  box-sizing: border-box;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: 32px;
 }
 
-.recentCard:hover {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding: 60px 0 56px;
+}
+.hero h1 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 40px);
+  font-weight: 680;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: #fff;
+}
+.hero p {
+  max-width: 70ch;
+  margin: 10px 0 26px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: #d6d6d6;
+}
+
+/* The box stands in the light, like the app window on the website. */
+.paste {
+  border-radius: 14px;
+  background: #1b1b1bf2;
   box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.03),
-    0 6px 12px rgba(0, 0, 0, 0.06);
-  transform: translateY(-1px);
+    inset 0 1px 0 #ffffff1f,
+    inset 0 0 0 1px #ffffff14,
+    0 0 0 1px #0000008c,
+    0 24px 60px -18px #000000b3;
 }
-
-.iconWrapper {
-  line-height: 0;
+.paste:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--tint-strong),
+    0 0 0 1px #0000008c,
+    0 24px 60px -18px #000000b3;
 }
-
-.sourceIconContainer {
-  width: 24px;
-  height: 24px;
-  line-height: 0;
-}
-
-.sourceIconImg {
+.paste textarea {
   display: block;
-  border-radius: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 104px;
+  padding: 18px 20px 8px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  font: 15px/1.6 var(--mono);
+  color: var(--mantine-color-text);
+  overflow-wrap: anywhere;
+}
+.paste textarea::placeholder {
+  color: var(--mantine-color-dark-2);
+}
+.pasteBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 8px 10px 10px 20px;
+}
+.kind {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 620;
+  color: #fff;
+}
+.pasteActions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+.key {
+  font-family: var(--sans);
+  opacity: 0.75;
+}
+.hint {
+  margin-right: 4px;
+  font-size: 13px;
+  color: var(--app-soft);
+}
+.sample {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 7px;
+  font: 540 13px/1.4 var(--sans);
+  color: var(--mantine-color-dark-1);
+  background: var(--control);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.sample:hover {
+  color: #fff;
+  background: var(--control-hover);
 }
 
-.sourcePreviewImg {
-  display: block;
-  border-radius: 4px;
-  object-fit: cover;
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  margin-bottom: 12px;
+}
+.sectionHead h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 660;
+  color: #fff;
+}
+.headActions {
+  display: flex;
+  gap: 6px;
 }
 
-.sourceIconPlaceholder {
-  width: 24px;
-  height: 24px;
-  background: var(--mantine-color-gray-3);
-  border-radius: 4px;
+.recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
 }
-
-.avatar {
-  width: 24px;
-  height: 24px;
-  color: white;
+.recentTool {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  font-family: var(--sans);
+  text-align: left;
+  color: var(--app-soft);
+  background: var(--app-raised);
+  box-shadow:
+    inset 0 1px 0 #ffffff12,
+    inset 0 0 0 1px #ffffff0f;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.recentTool:hover {
+  background: #323232;
+}
+.recentTool:active {
+  transform: translateY(1px);
+}
+.tile {
   display: grid;
   place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 4px;
-  text-transform: uppercase;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  font-size: 20px;
+  color: #fff;
+  background: #ffffff12;
+  box-shadow: var(--control-edge);
+}
+.recentTool:hover .tile,
+.recentTool:focus-visible .tile {
+  background: var(--key-face);
+  box-shadow: var(--key-edge);
+}
+.recentText {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.recentText > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.recentText strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #fff;
+}
+.recentText span {
+  font-size: 12.5px;
 }
 
-.feedTitle {
-  color: inherit;
-  text-decoration: none;
-  text-decoration-color: inherit;
-  text-align: left;
+.tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 22px 0 40px;
+  font-size: 13.5px;
+  color: var(--app-soft);
+}
+.tip p {
+  margin: 0;
+  line-height: 1.6;
 }
 
-.feedTitle:hover {
-  text-decoration: underline;
+.noNews {
+  margin: 0 0 32px;
+  font-size: 14px;
+  color: var(--app-soft);
+}
+.page > .inner:last-of-type {
+  padding-bottom: 40px;
 }
 
-.feedListRow {
-  cursor: pointer;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: 6px;
-  padding: var(--mantine-spacing-xs);
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.06s ease;
+.feeds {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  max-height: 300px;
+  overflow: auto;
 }
-
-.feedListRow:hover {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
-  box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.03),
-    0 6px 12px rgba(0, 0, 0, 0.06);
-  transform: translateY(-1px);
-}
-
-.feedCard {
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.06s ease;
-}
-
-.feedCard:hover {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
-  box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.03),
-    0 6px 12px rgba(0, 0, 0, 0.06);
-  transform: translateY(-1px);
+.feeds li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 6px 0 10px;
 }

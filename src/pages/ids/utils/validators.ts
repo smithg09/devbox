@@ -1,8 +1,8 @@
-import { Generator, IdInspectionResult } from "../types/ids";
+import { IdInspectionResult, IdType } from "../types/ids";
 
 // Regex patterns for different ID types
 const patterns = {
-  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
   ulid: /^[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{26}$/,
   objectid: /^[0-9a-f]{24}$/i,
   snowflake: /^\d{18,19}$/,
@@ -16,7 +16,7 @@ export function validateId(id: string): boolean {
   return Object.values(patterns).some(pattern => pattern.test(id));
 }
 
-export function detectIdType(id: string): Generator | "unknown" {
+export function detectIdType(id: string): IdType {
   if (!id || typeof id !== "string") return "unknown";
 
   // UUID detection (check version)
@@ -31,6 +31,12 @@ export function detectIdType(id: string): Generator | "unknown" {
         return "v4";
       case "5":
         return "v5";
+      case "7":
+        return "v7";
+      case "2":
+      case "6":
+      case "8":
+        return "uuid";
       default:
         return "v4"; // fallback
     }
@@ -64,12 +70,14 @@ export function inspectId(id: string): IdInspectionResult {
   return result;
 }
 
-function getIdFormat(type: Generator | "unknown"): string {
+function getIdFormat(type: IdType): string {
   switch (type) {
     case "v1":
     case "v3":
     case "v4":
     case "v5":
+    case "v7":
+    case "uuid":
       return "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX";
     case "ulid":
       return "01ARZ3NDEKTSV4RRFFQ69G5FAV";
@@ -86,7 +94,7 @@ function getIdFormat(type: Generator | "unknown"): string {
   }
 }
 
-function getIdDescription(type: Generator | "unknown"): string {
+function getIdDescription(type: IdType): string {
   switch (type) {
     case "v1":
       return "Time-based UUID with MAC address";
@@ -96,6 +104,10 @@ function getIdDescription(type: Generator | "unknown"): string {
       return "Random UUID (most common)";
     case "v5":
       return "Name-based UUID using SHA-1 hashing";
+    case "v7":
+      return "UUID that starts with the time it was made, so new ones sort last";
+    case "uuid":
+      return "UUID of a less common version";
     case "ulid":
       return "Universally Unique Lexicographically Sortable Identifier";
     case "objectid":
@@ -111,7 +123,7 @@ function getIdDescription(type: Generator | "unknown"): string {
   }
 }
 
-function extractMetadata(id: string, type: Generator): Record<string, any> {
+function extractMetadata(id: string, type: IdType): Record<string, any> {
   const metadata: Record<string, any> = {};
 
   try {
@@ -138,6 +150,16 @@ function extractMetadata(id: string, type: Generator): Record<string, any> {
       case "v5": {
         metadata.version = "5";
         metadata.hashingAlgorithm = "SHA-1";
+        break;
+      }
+      case "v7": {
+        metadata.version = "7";
+        // The first 48 bits are milliseconds since 1970
+        metadata.timestamp = new Date(parseInt(id.replace(/-/g, "").slice(0, 12), 16));
+        break;
+      }
+      case "uuid": {
+        metadata.version = id.charAt(14);
         break;
       }
       case "ulid": {

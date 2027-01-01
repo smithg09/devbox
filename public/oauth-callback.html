@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <title>DevBox</title>
+    <style>
+      body {
+        display: grid;
+        place-content: center;
+        height: 90vh;
+        margin: 0;
+        font:
+          17px system-ui,
+          sans-serif;
+        color: #ececec;
+        background: #1b1b1b;
+      }
+    </style>
+  </head>
+  <body>
+    <p>You can close this window and go back to DevBox.</p>
+    <script>
+      // Hands the answer to the DevBox tab that is waiting, then clears it from the address bar.
+      new BroadcastChannel("devbox-sign-in").postMessage(location.search.slice(1));
+      history.replaceState(null, "", location.pathname);
+    </script>
+  </body>
+</html>

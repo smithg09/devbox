@@ -1,0 +1,61 @@
+.file {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+  text-align: center;
+  color: var(--app-soft);
+}
+.file p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.results {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 16px 16px 24px;
+  overflow: auto;
+}
+.results ul {
+  display: grid;
+  gap: 2px;
+  margin: 14px -10px 0;
+  padding: 0;
+  list-style: none;
+}
+.results li {
+  padding: 8px 10px 10px;
+  border-radius: 9px;
+}
+.results li[data-match] {
+  background: #8fdcb41c;
+}
+.results li > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  font-size: 13.5px;
+}
+.results li b {
+  font-weight: 620;
+}
+.results li span {
+  color: var(--app-soft);
+}
+.results li > div > :last-child:not(b, span) {
+  margin-left: auto;
+}
+.results output {
+  display: block;
+  font: 13px/1.6 var(--mono);
+  color: var(--code-string);
+  overflow-wrap: anywhere;
+}
+.results li:not(:has(button)) output {
+  color: var(--app-soft);
+  font-family: var(--sans);
+}

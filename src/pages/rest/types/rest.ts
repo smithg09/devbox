@@ -1,57 +1,52 @@
-export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+import type { KeyValueRow } from "@/components/KeyValueRows";
 
-export type KeyValue = {
-  id: string;
-  key: string;
-  value: string;
-  enabled: boolean;
+export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
+export type HttpMethod = (typeof METHODS)[number];
+
+export type KeyValue = KeyValueRow;
+
+export type FormFile = { id: string; field: string; file?: File };
+
+export type BodyMode = "none" | "json" | "form" | "multipart" | "xml" | "text";
+
+/** Every kind keeps what was typed, so trying another one loses nothing. */
+export type RequestBody = {
+  mode: BodyMode;
+  text: string;
+  fields: KeyValue[];
+  files: FormFile[];
 };
 
-export type BodyMode = "none" | "json" | "xml" | "text" | "multipart";
-
-export type RequestBody =
-  | { mode: "none" }
-  | { mode: "json" | "xml" | "text"; text: string }
-  | {
-      mode: "multipart";
-      fields: KeyValue[];
-      files: { id: string; field: string; path?: string; name?: string; file?: File }[];
-    };
+export type Auth = {
+  mode: "none" | "bearer" | "basic" | "key";
+  token: string;
+  username: string;
+  password: string;
+  keyName: string;
+  keyValue: string;
+  keyIn: "header" | "query";
+};
 
 export type RestResponse = {
   status: number;
   statusText: string;
-  httpVersion?: string;
   timeMs: number;
-  sizeBytes?: number;
-  headers: Record<string, string>;
-  cookies?: {
-    name: string;
-    value: string;
-    domain?: string;
-    path?: string;
-    expires?: string;
-    secure?: boolean;
-    httpOnly?: boolean;
-  }[];
-  body: {
-    kind: "json" | "xml" | "text" | "html" | "binary";
-    text?: string;
-    json?: unknown;
-    bytesBase64?: string;
-  };
-  timeline?: { phase: string; startMs: number; durationMs: number }[];
+  headers: [string, string][];
+  body: Uint8Array;
+  /** Where the request went, which the tab may no longer say. */
+  url: string;
 };
 
 export type RequestTab = {
   id: string;
-  title: string;
   method: HttpMethod;
+  /** Holds the query too. `params` mirrors it and adds the ones switched off. */
   url: string;
   params: KeyValue[];
   headers: KeyValue[];
+  auth: Auth;
   body: RequestBody;
-  meta: { dirty: boolean };
-  lastResponse?: RestResponse;
-  lastError?: string;
+  response?: RestResponse;
+  error?: string;
+  sending?: boolean;
 };

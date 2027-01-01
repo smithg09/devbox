@@ -1,26 +1,28 @@
-import { Stack, Group } from "@mantine/core";
+import { Pane, Split, Workspace } from "@/components/Pane";
+import { receive } from "@/utils/handoff";
 import { useState } from "react";
 import CronBuilder from "./components/CronBuilder";
-import CronFieldBreakdown from "./components/CronFieldBreakdown";
-import NextExecutions from "./components/NextExecutions";
 import CronReference from "./components/CronReference";
+import NextExecutions from "./components/NextExecutions";
 import { useCronParser } from "./hooks/useCronParser";
 
 export default function Cron() {
-  const [cronExpression, setCronExpression] = useState<string>("1 2/3 * * mon");
-  const { nextExecutions, complexity } = useCronParser(cronExpression);
+  const [cronExpression, setCronExpression] = useState<string>(
+    () => receive("/cron") ?? "1 2/3 * * mon"
+  );
+  const { nextExecutions } = useCronParser(cronExpression);
+
   return (
-    <Stack className="overflow-padding" gap="lg" h="100%" style={{ overflow: "scroll" }}>
-      {/* Main Cron Builder */}
+    <Workspace>
       <CronBuilder cronExpression={cronExpression} onCronChange={setCronExpression} />
-
-      {/* Field Breakdown */}
-      <Group justify="space-between" mb="md" align="center">
-        <CronFieldBreakdown cronExpression={cronExpression} />
-        <NextExecutions executions={nextExecutions} complexity={complexity} />
-      </Group>
-
-      <CronReference />
-    </Stack>
+      <Split>
+        <Pane label="Next runs" padded>
+          <NextExecutions executions={nextExecutions} />
+        </Pane>
+        <Pane label="Common schedules">
+          <CronReference current={cronExpression} onPick={setCronExpression} />
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

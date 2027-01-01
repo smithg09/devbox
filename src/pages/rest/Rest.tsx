@@ -1,107 +1,97 @@
-import { Stack } from "@mantine/core";
-import { useMemo, useRef, useState } from "react";
-import RestEditor from "./components/RestEditor";
+import { Split, Workspace } from "@/components/Pane";
+import { useEffect, useRef, useState } from "react";
+import AddressBar from "./components/AddressBar";
+import RequestEditor from "./components/RequestEditor";
+import ResponseViewer from "./components/ResponseViewer";
 import TabStrip from "./components/TabStrip";
 import { RequestTab } from "./types/rest";
-import { sendRequest } from "./utils/request";
+import { newTab, sendRequest } from "./utils/request";
 
-function createNewTab(idx: number): RequestTab {
-  return {
-    id: crypto.randomUUID(),
-    title: `Tab ${idx}`,
-    method: "GET",
-    url: "https://jsonplaceholder.cypress.io/posts/1",
-    params: [{ id: crypto.randomUUID(), key: "", value: "", enabled: true }],
-    headers: [{ id: crypto.randomUUID(), key: "", value: "", enabled: true }],
-    body: { mode: "none" },
-    meta: { dirty: false },
-  };
-}
-
-export type LayoutType = "vertical" | "two-column";
+// Kept in memory, so another tool can be opened in between. Requests hold tokens, so none are saved.
+const first = newTab({ url: "https://jsonplaceholder.typicode.com/posts/1" });
+const kept = { tabs: [first], activeId: first.id, recent: [] as RequestTab[], stacked: false };
 
 export default function Rest() {
-  const [tabs, setTabs] = useState<RequestTab[]>([createNewTab(1)]);
-  const [activeId, setActiveId] = useState<string>(tabs[0].id);
-  const [layout, setLayout] = useState<LayoutType>("vertical");
-  const [sendingId, setSendingId] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const [tabs, setTabs] = useState(kept.tabs);
+  const [activeId, setActiveId] = useState(kept.activeId);
+  const [recent, setRecent] = useState(kept.recent);
+  const [stacked, setStacked] = useState(kept.stacked);
+  const running = useRef(new Map<string, AbortController>());
 
-  const activeTab = useMemo(() => tabs.find(t => t.id === activeId)!, [tabs, activeId]);
+  useEffect(() => {
+    const idle = tabs.map(t => ({ ...t, sending: false }));
+    Object.assign(kept, { tabs: idle, activeId, recent, stacked });
+  }, [tabs, activeId, recent, stacked]);
+  useEffect(() => () => running.current.forEach(c => c.abort()), []);
 
-  const updateTab = (id: string, patch: Partial<RequestTab>) =>
+  const tab = tabs.find(t => t.id === activeId) ?? tabs[0];
+  const update = (id: string, patch: Partial<RequestTab>) =>
     setTabs(prev => prev.map(t => (t.id === id ? { ...t, ...patch } : t)));
+  const set = (patch: Partial<RequestTab>) => update(tab.id, patch);
 
-  const onAdd = () => {
-    const newTab = createNewTab(tabs.length + 1);
-    setTabs(prev => [...prev, newTab]);
-    setActiveId(newTab.id);
+  const open = (next: RequestTab) => {
+    setTabs(prev => [...prev, next]);
+    setActiveId(next.id);
   };
-  const onClose = (id: string) => {
-    const idx = tabs.findIndex(t => t.id === id);
-    const filtered = tabs.filter(t => t.id !== id);
-    setTabs(filtered.length ? filtered : [createNewTab(1)]);
-    if (activeId === id) {
-      const next = filtered[Math.max(0, idx - 1)]?.id || filtered[0]?.id;
-      if (next) setActiveId(next);
-    }
-  };
-  const onDuplicate = (id: string) => {
-    const t = tabs.find(x => x.id === id);
-    if (!t) return;
-    const copy: RequestTab = { ...t, id: crypto.randomUUID(), title: `${t.title} copy` };
-    setTabs(prev => [...prev, copy]);
-    setActiveId(copy.id);
+  const close = (id: string) => {
+    running.current.get(id)?.abort();
+    const at = tabs.findIndex(t => t.id === id);
+    const left = tabs.filter(t => t.id !== id);
+    const next = left.length ? left : [newTab()];
+    setTabs(next);
+    if (id === activeId || !left.length) setActiveId(next[Math.max(0, at - 1)].id);
   };
 
-  const handleSend = async () => {
-    if (!activeTab) return;
-    abortRef.current?.abort();
-    const ac = new AbortController();
-    abortRef.current = ac;
-    setSendingId(activeTab.id);
+  const send = async () => {
+    if (!tab.url.trim()) return;
+    const { id } = tab;
+    running.current.get(id)?.abort();
+    const control = new AbortController();
+    running.current.set(id, control);
+    update(id, { sending: true });
+    const same = (t: RequestTab) => t.method === tab.method && t.url === tab.url;
+    setRecent(prev => [tab, ...prev.filter(t => !same(t))].slice(0, 20));
+    let patch: Partial<RequestTab>;
     try {
-      const res = await sendRequest({
-        method: activeTab.method,
-        url: activeTab.url,
-        params: activeTab.params,
-        headers: activeTab.headers,
-        body: activeTab.body,
-        signal: ac.signal,
-      });
-      updateTab(activeTab.id, { lastResponse: res, lastError: undefined });
+      patch = { response: await sendRequest(tab, control.signal), error: undefined };
     } catch (e) {
-      updateTab(activeTab.id, { lastError: (e as Error).message, lastResponse: undefined });
-    } finally {
-      setSendingId(null);
+      patch = { error: e instanceof Error ? e.message : String(e), response: undefined };
     }
-  };
-
-  const handleCancel = () => {
-    abortRef.current?.abort();
-    setSendingId(null);
+    // A cancelled request leaves the last reply where it was.
+    if (running.current.get(id) !== control) return;
+    running.current.delete(id);
+    update(id, control.signal.aborted ? { sending: false } : { ...patch, sending: false });
   };
 
   return (
-    <Stack className="overflow-padding overflow-auto" style={{ height: "100%" }}>
+    <Workspace>
       <TabStrip
         tabs={tabs}
-        activeId={activeId}
+        activeId={tab.id}
+        recent={recent}
+        stacked={stacked}
         onChange={setActiveId}
-        onAdd={onAdd}
-        onClose={onClose}
-        onDuplicate={onDuplicate}
-        layout={layout}
-        onToggleLayout={() => setLayout(l => (l === "vertical" ? "two-column" : "vertical"))}
+        onAdd={() => open(newTab())}
+        onClose={close}
+        onReopen={old =>
+          open({ ...old, id: crypto.randomUUID(), response: undefined, error: undefined })
+        }
+        onToggleLayout={() => setStacked(v => !v)}
       />
-      <RestEditor
-        layout={layout}
-        tab={activeTab}
-        onChange={t => updateTab(activeTab.id, t)}
-        onSend={handleSend}
-        onCancel={handleCancel}
-        sending={sendingId === activeTab.id}
+      <AddressBar
+        tab={tab}
+        set={set}
+        onSend={send}
+        onCancel={() => running.current.get(tab.id)?.abort()}
       />
-    </Stack>
+      <Split
+        {...(stacked
+          ? { rows: "minmax(0, 2fr) minmax(0, 3fr)" }
+          : { columns: "minmax(0, 1fr) minmax(0, 1fr)" })}
+      >
+        <RequestEditor key={tab.id} tab={tab} set={set} />
+        <ResponseViewer response={tab.response} error={tab.error} sending={tab.sending} />
+      </Split>
+    </Workspace>
   );
 }

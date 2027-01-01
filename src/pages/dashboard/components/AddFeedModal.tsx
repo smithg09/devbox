@@ -25,21 +25,21 @@ export default function AddFeedModal({ opened, onClose, onAdd }: AddFeedModalPro
 
   function validateFeedUrl(value: string): string | null {
     const trimmed = value.trim();
-    if (!trimmed) return "Feed URL is required";
+    if (!trimmed) return "Enter the feed address.";
     try {
       const u = new URL(trimmed);
       if (u.protocol !== "http:" && u.protocol !== "https:") {
-        return "Only http(s) URLs are supported";
+        return "The address must start with http or https.";
       }
       const pathPlusQuery = `${u.pathname}${u.search}`.toLowerCase();
       const looksLikeFeed =
         /\.(xml|rss|atom)(?:$|[?#])/i.test(pathPlusQuery) || /(feed|rss|atom)/i.test(pathPlusQuery);
       if (!looksLikeFeed) {
-        return "URL does not look like an RSS/Atom XML feed";
+        return "That doesn't look like a feed. It usually ends in feed, rss or xml.";
       }
       return null;
     } catch (_err) {
-      return "Enter a valid URL";
+      return "Enter a full address, such as https://example.com/feed.xml.";
     }
   }
 
@@ -58,28 +58,28 @@ export default function AddFeedModal({ opened, onClose, onAdd }: AddFeedModalPro
   }
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Add RSS feed" centered>
+    <Modal opened={opened} onClose={onClose} title="Add a feed" centered>
       <Stack>
         <TextInput
-          label="Feed URL"
+          label="Feed address"
           placeholder="https://example.com/feed.xml"
           value={feedUrl}
           onChange={e => {
             const v = e.currentTarget.value;
             setFeedUrl(v);
-            setFeedUrlError(v ? validateFeedUrl(v) : "Feed URL is required");
+            setFeedUrlError(v ? validateFeedUrl(v) : "Enter the feed address.");
           }}
           error={feedUrlError || undefined}
         />
         <TextInput
-          label="Label (optional)"
-          placeholder="Friendly name"
+          label="Name (optional)"
+          placeholder="Example blog"
           value={feedLabel}
           onChange={e => setFeedLabel(e.currentTarget.value)}
         />
         <Group justify="flex-end">
           <Button onClick={handleAdd} disabled={!!feedUrlError || !feedUrl.trim()}>
-            Add
+            Add feed
           </Button>
         </Group>
       </Stack>

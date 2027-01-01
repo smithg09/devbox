@@ -1,22 +1,16 @@
-import { tools } from "@/constants/tools";
+import { sidebarTools } from "@/constants/sidebar";
+import { moduleRegistry } from "@/constants/tools";
 import { confirmDialog } from "@/utils/confirm";
+import { openExternal } from "@/utils/openExternal";
 import { settingsStore } from "@/utils/store";
-import {
-  Box,
-  Button,
-  Checkbox,
-  Group,
-  Stack,
-  Switch,
-  Table,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
+import { Button, Switch, Text, TextInput } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { BsEye, BsEyeSlash, BsSearch } from "react-icons/bs";
 import { useNavigate } from "react-router-dom";
+import { APP_CONFIG } from "@/constants/app";
+import classes from "./Settings.module.css";
 
 export interface SidebarConfig {
   showDescription: boolean;
@@ -24,191 +18,189 @@ export interface SidebarConfig {
   hiddenTools: string[];
 }
 
+export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
+  showDescription: false,
+  showModules: true,
+  hiddenTools: [],
+};
+
 export default function Settings() {
   const navigate = useNavigate();
 
   const [sidebarConfig, setSidebarConfig] = useLocalStorage<SidebarConfig>({
     key: "sidebarConfig",
-    defaultValue: {
-      showDescription: true,
-      showModules: true,
-      hiddenTools: [],
-    },
+    defaultValue: DEFAULT_SIDEBAR_CONFIG,
   });
   const [search, setSearch] = useState("");
+  const { hiddenTools } = sidebarConfig;
 
-  useEffect(() => {
-    console.log("Registered Tools", tools);
-  }, []);
-
-  const handleToggle = async (checked: boolean) => {
-    const newConfig = { ...sidebarConfig, showDescription: checked };
-    setSidebarConfig(newConfig);
+  const toggleTool = (toolId: string) => {
+    setSidebarConfig({
+      ...sidebarConfig,
+      hiddenTools: hiddenTools.includes(toolId)
+        ? hiddenTools.filter(id => id !== toolId)
+        : [...hiddenTools, toolId],
+    });
   };
 
-  const handleToggleModules = async (checked: boolean) => {
-    const newConfig = { ...sidebarConfig, showModules: checked };
-    setSidebarConfig(newConfig);
-  };
+  const q = search.trim().toLowerCase();
+  const filteredTools = sidebarTools.filter(
+    tool => tool.text.toLowerCase().includes(q) || tool.description?.toLowerCase().includes(q)
+  );
+  const hiddenCount = sidebarTools.filter(tool => hiddenTools.includes(tool.id)).length;
 
-  const handleToolVisibility = async (toolId: string, checked: boolean) => {
-    let updatedHidden: string[];
-    if (!checked) {
-      updatedHidden = [...sidebarConfig.hiddenTools, toolId];
-    } else {
-      updatedHidden = sidebarConfig.hiddenTools.filter(id => id !== toolId);
-    }
-    setSidebarConfig({ ...sidebarConfig, hiddenTools: updatedHidden });
-  };
-
-  // Filter tools by search
-  const filteredTools = tools.filter(tool => {
-    const q = search.toLowerCase();
-    return (
-      tool.text.toLowerCase().includes(q) ||
-      (tool.description && tool.description.toLowerCase().includes(q))
+  const resetEverything = async () => {
+    const proceed = await confirmDialog(
+      "This will reset any stored data and app settings. Continue?",
+      {
+        title: "Reset Devbox",
+        kind: "warning",
+        okLabel: "Reset",
+        cancelLabel: "Cancel",
+      }
     );
-  });
+    if (!proceed) return;
+    try {
+      // Clear browser storage
+      try {
+        window.localStorage.clear();
+      } catch (_e) {
+        // ignore
+      }
+      try {
+        window.sessionStorage.clear();
+      } catch (_e) {
+        // ignore
+      }
+      // Clear app settings store
+      await settingsStore.resetToDefaults();
+      notifications.show({ color: "green", message: "All settings have been reset." });
+      // Reload so every screen starts from the fresh state
+      setTimeout(() => {
+        navigate("/");
+        window.location.reload();
+      }, 400);
+    } catch (e) {
+      console.error(e);
+      notifications.show({ color: "red", message: "Failed to reset settings." });
+    }
+  };
 
   return (
-    <Box p="md" h="100%" style={{ overflow: "auto" }}>
-      <Title order={2} mb="md">
-        Settings
-      </Title>
-      <Stack gap="md">
-        <Switch
-          label="Show sidebar descriptions"
-          checked={!!sidebarConfig.showDescription}
-          onChange={e => handleToggle(e.currentTarget.checked)}
-        />
-        <Switch
-          label="Group tools by module"
-          checked={!!sidebarConfig.showModules}
-          onChange={e => handleToggleModules(e.currentTarget.checked)}
-        />
+    <div className={classes.page}>
+      <h1 className={classes.title}>Settings</h1>
 
-        {/* Danger zone */}
-        <Stack gap={6} mt="md">
-          <Title order={4}>Danger zone</Title>
-          <Group>
-            <Button
-              color="red"
-              variant="light"
-              onClick={async () => {
-                const proceed = await confirmDialog(
-                  "This will reset any stored data and app settings. Continue?",
-                  {
-                    title: "Reset Devbox",
-                    kind: "warning",
-                    okLabel: "Reset",
-                    cancelLabel: "Cancel",
-                  }
-                );
-                console.log("proceed", proceed);
-                if (!proceed) return;
-                try {
-                  // Clear browser storage
-                  try {
-                    window.localStorage.clear();
-                  } catch (_e) {
-                    // ignore
-                  }
-                  try {
-                    window.sessionStorage.clear();
-                  } catch (_e) {
-                    // ignore
-                  }
-                  // Clear app settings store
-                  await settingsStore.resetToDefaults();
-                  notifications.show({ color: "green", message: "All settings have been reset." });
-                  // Optional: reload app to ensure fresh state
-                  setTimeout(() => {
-                    navigate("/");
-                    window.location.reload();
-                  }, 400);
-                } catch (e) {
-                  console.error(e);
-                  notifications.show({ color: "red", message: "Failed to reset settings." });
-                }
-              }}
-            >
-              Reset Devbox
-            </Button>
-          </Group>
-        </Stack>
-
-        {/* Manage Tools */}
-        <Stack gap="xs" mt="md">
-          <Title order={4}>Manage Tools</Title>
-          <Group justify="space-between" align="center">
-            <Text size="sm" c="dimmed">
-              Select the tools you want to use
-            </Text>
-            <TextInput
-              placeholder="Search tools..."
-              value={search}
-              onChange={e => setSearch(e.currentTarget.value)}
-              mb="sm"
-              size="xs"
+      <section className={classes.section}>
+        <h2>Sidebar</h2>
+        <div className={classes.rows}>
+          <label className={classes.row} htmlFor="group-tools">
+            <span>
+              Group tools by type
+              <small>Turn this off for one list you can drag into your own order.</small>
+            </span>
+            <Switch
+              id="group-tools"
+              checked={!!sidebarConfig.showModules}
+              onChange={e =>
+                setSidebarConfig({ ...sidebarConfig, showModules: e.currentTarget.checked })
+              }
             />
-          </Group>
-          <Table
-            highlightOnHover
-            withTableBorder
-            withColumnBorders
-            striped
-            verticalSpacing={5}
-            stickyHeader
-            stickyHeaderOffset={-18}
-          >
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th style={{ width: 240 }}>Tool</Table.Th>
-                <Table.Th>Description</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filteredTools.map(tool => (
-                <Table.Tr key={tool.id}>
-                  <Table.Td display="flex" align="center">
-                    <Checkbox
-                      radius="sm"
-                      checked={!sidebarConfig.hiddenTools.includes(tool.id)}
-                      onChange={e => handleToolVisibility(tool.id, e.currentTarget.checked)}
-                      size="xs"
-                      aria-label={`Show/hide ${tool.text}`}
-                      mr={8}
-                    />
-                    <Text size="sm" fw={500} lh={1.2}>
-                      {tool.text}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>{tool.description}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Stack>
-      </Stack>
-      <Group justify="space-between" align="center" mt="md">
-        {/* Bottom bar with credits and file issue link */}
-        <Text size="sm" c="dimmed">
-          Made with ❤️ by{" "}
-          <a href="https://github.com/smithg09/devbox" target="_blank" rel="noopener noreferrer">
-            Devbox
-          </a>
-        </Text>
-        <Text size="sm" c="dimmed">
-          File an issue at{" "}
-          <a
-            href="https://github.com/smithg09/devbox/issues"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            https://github.com/smithg09/devbox/issues
-          </a>
-        </Text>
-      </Group>
-    </Box>
+          </label>
+          <label className={classes.row} htmlFor="show-descriptions">
+            <span>
+              Show descriptions
+              <small>Adds a line under each tool saying what it does.</small>
+            </span>
+            <Switch
+              id="show-descriptions"
+              checked={!!sidebarConfig.showDescription}
+              onChange={e =>
+                setSidebarConfig({ ...sidebarConfig, showDescription: e.currentTarget.checked })
+              }
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className={classes.section}>
+        <div className={classes.sectionHead}>
+          <div>
+            <h2>Tools</h2>
+            <Text size="sm" c="dimmed">
+              {hiddenCount === 0
+                ? "Hide the ones you never open."
+                : `${hiddenCount} hidden. Search still finds them.`}
+            </Text>
+          </div>
+          <TextInput
+            placeholder="Filter tools"
+            aria-label="Filter tools"
+            leftSection={<BsSearch size={13} />}
+            value={search}
+            onChange={e => setSearch(e.currentTarget.value)}
+            size="xs"
+            w={200}
+          />
+        </div>
+        {filteredTools.length === 0 && (
+          <Text size="sm" c="dimmed">
+            No tool matches “{search}”.
+          </Text>
+        )}
+        {Object.values(moduleRegistry).map(module => {
+          const inModule = filteredTools.filter(tool => tool.module === module.id);
+          if (inModule.length === 0) return null;
+          return (
+            <div key={module.id} className={classes.group}>
+              <h3>{module.name}</h3>
+              <div className={classes.tools}>
+                {inModule.map(tool => {
+                  const visible = !hiddenTools.includes(tool.id);
+                  return (
+                    <button
+                      type="button"
+                      key={tool.id}
+                      className={classes.tool}
+                      aria-pressed={visible}
+                      aria-label={`Show ${tool.text} in the sidebar`}
+                      title={tool.description}
+                      onClick={() => toggleTool(tool.id)}
+                    >
+                      <span className={classes.toolIcon}>{tool.icon}</span>
+                      <span className={classes.toolName}>{tool.text}</span>
+                      {visible ? <BsEye /> : <BsEyeSlash />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className={classes.section}>
+        <h2>Reset</h2>
+        <div className={classes.rows}>
+          <div className={classes.row}>
+            <span>
+              Start over
+              <small>Clears saved data, feeds, history and every setting on this page.</small>
+            </span>
+            <Button variant="danger" size="xs" onClick={resetEverything}>
+              Reset DevBox
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <footer className={classes.footer}>
+        <button type="button" onClick={() => openExternal(APP_CONFIG.PROJECT_URL)}>
+          Source code
+        </button>
+        <button type="button" onClick={() => openExternal(`${APP_CONFIG.PROJECT_URL}/issues`)}>
+          Report a problem
+        </button>
+      </footer>
+    </div>
   );
 }

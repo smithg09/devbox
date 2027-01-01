@@ -1,23 +1,29 @@
-import { CopyButton } from "@/components/CopyButton";
-import { settingsStore } from "@/utils/store";
 import {
-  Alert,
-  Box,
+  Empty,
+  Pane,
+  PickList,
+  PickRow,
+  SETTINGS_COLUMNS,
+  Split,
+  Workspace,
+} from "@/components/Pane";
+import {
+  ActionIcon,
   Button,
   Checkbox,
-  Divider,
   Group,
+  Input,
   NumberInput,
   PasswordInput,
-  Stack,
-  Table,
   Text,
   TextInput,
 } from "@mantine/core";
+import { BsShieldLock, BsTrash } from "react-icons/bs";
+import { CopyButton } from "@/components/CopyButton";
+import { settingsStore } from "@/utils/store";
 import { useDebouncedValue } from "@mantine/hooks";
 import { generatePassword } from "lesspass";
 import { useCallback, useEffect, useState } from "react";
-import { BsPlus, BsShieldCheck, BsTrash } from "react-icons/bs";
 
 export type StatelessPassEntries = {
   site: string;
@@ -143,213 +149,145 @@ export default function StatelessPassword() {
   }, [generateStatelessPass]);
 
   return (
-    <Stack h="100%" className="overflow-padding overflow-auto">
-      <Text size="sm" c="dimmed" maw={860}>
-        Generate unique, strong site passwords locally from a single master password. Nothing is
-        stored except your preferences locally. Change the version to rotate a site password.
-      </Text>
-      <Stack gap="sm">
-        <Group>
+    <Workspace>
+      <Split columns={SETTINGS_COLUMNS}>
+        <Pane label="Your details" padded>
           <TextInput
-            flex={1}
-            label="Site / Identifier"
+            label="Site"
             value={site}
             onChange={e => setSite(e.currentTarget.value)}
             placeholder="example.com"
-            description="Domain or context. Case-insensitive."
-            required
           />
           <TextInput
-            flex={1}
-            label="Login / Username"
+            label="Login"
             value={login}
             onChange={e => setLogin(e.currentTarget.value)}
             placeholder="user@example.com"
-            description="Login, email, or username for this site."
-            required
           />
-        </Group>
-        <PasswordInput
-          label="Master Password"
-          value={master}
-          onChange={e => setMaster(e.currentTarget.value)}
-          placeholder="Enter your main secret"
-          required
-          autoComplete="off"
-          description="Not stored. Keep this safe."
-        />
-        <Group flex={1} grow align="flex-end">
-          <Stack miw="fit-content" gap={12}>
-            <Text size="sm" fw={450}>
-              Character Classes
-              <Text size="xs" c="dimmed" fw={400}>
-                (at least one must be selected)
-              </Text>
-            </Text>
-            <Group wrap="nowrap" miw="fit-content" flex={1} mt={8}>
-              <Checkbox
-                size="xs"
-                label="A-Z"
-                checked={options.upper}
-                onChange={e => setOptions({ ...options, upper: e.currentTarget.checked })}
-              />
-              <Checkbox
-                size="xs"
-                label="a-z"
-                checked={options.lower}
-                onChange={e => setOptions({ ...options, lower: e.currentTarget.checked })}
-              />
-              <Checkbox
-                size="xs"
-                label="0-9"
-                checked={options.digits}
-                onChange={e => setOptions({ ...options, digits: e.currentTarget.checked })}
-              />
-              <Checkbox
-                size="xs"
-                label="Symbols"
-                checked={options.symbols}
-                onChange={e => setOptions({ ...options, symbols: e.currentTarget.checked })}
-              />
+          <PasswordInput
+            label="Main password"
+            value={master}
+            onChange={e => setMaster(e.currentTarget.value)}
+            autoComplete="off"
+            description="Never stored. You need it every time."
+            inputWrapperOrder={["label", "input", "description"]}
+          />
+          <Group grow>
+            <NumberInput
+              label="Length"
+              value={length}
+              min={6}
+              max={64}
+              onChange={val => setLength(Number(val) || 16)}
+            />
+            <NumberInput
+              label="Version"
+              value={version}
+              min={1}
+              max={99}
+              onChange={val => setVersion(Number(val) || 1)}
+            />
+          </Group>
+          <Input.Wrapper label="Characters" error={error}>
+            <Group gap="md" mt={4}>
+              {(
+                [
+                  ["upper", "A-Z"],
+                  ["lower", "a-z"],
+                  ["digits", "0-9"],
+                  ["symbols", "Symbols"],
+                ] as const
+              ).map(([key, label]) => (
+                <Checkbox
+                  key={key}
+                  size="xs"
+                  label={label}
+                  checked={options[key]}
+                  onChange={e => setOptions({ ...options, [key]: e.currentTarget.checked })}
+                />
+              ))}
             </Group>
-          </Stack>
-          <NumberInput
-            label="Length"
-            value={length}
-            min={6}
-            max={64}
-            flex={1}
-            onChange={val => setLength(Number(val) || 16)}
-            description="Higher is more secure"
-          />
-          <NumberInput
-            label="Version"
-            value={version}
-            min={1}
-            max={99}
-            flex={1}
-            onChange={val => setVersion(Number(val) || 1)}
-            description="Bump to rotate"
-          />
-        </Group>
-        {error && <Alert color="red" variant="light" title={error} />}
-      </Stack>
-      <Divider my={12} />
-      <Box style={{ flex: 1 }}>
-        {generatedPassword ? (
-          <Stack gap={4}>
-            <Text size="md" fw={500} mb={4}>
-              Generated Password
-            </Text>
-            <Group gap={4} wrap="nowrap">
-              <TextInput value={generatedPassword} readOnly style={{ flex: 1 }} />
-              <CopyButton
-                label="Copy"
-                variant="light"
-                size="sm"
-                fullWidth={false}
-                value={generatedPassword}
-              />
-              <Button
-                size="sm"
-                variant="light"
-                leftSection={<BsPlus size={18} />}
-                onClick={saveEntry}
-                disabled={!site || !login}
-                title={!site || !login ? "Enter site & login" : "Store site/login/version locally"}
-              >
-                Save Preferences
-              </Button>
-            </Group>
-            <Text size="xs" c="dimmed">
-              Deterministic output – same inputs always produce the same password.
-            </Text>
-            <Alert mt="xs" color="green" variant="light" icon={<BsShieldCheck />}>
-              Remember to update saved passwords elsewhere if you change length, symbols, or
-              version.
-            </Alert>
-          </Stack>
-        ) : (
-          <Alert variant="light" color="gray">
-            Enter master password, site, and login to generate a password.
-          </Alert>
-        )}
-        <Stack gap={12} mt="lg">
-          <Text fw={600} size="sm" mb={2}>
-            Saved Preferences
-          </Text>
-          <Table
-            striped
-            withRowBorders
-            withColumnBorders
-            withTableBorder
-            styles={{
-              table: {
-                borderRadius: 12,
-              },
-            }}
+          </Input.Wrapper>
+        </Pane>
+        <Split rows="auto minmax(0, 1fr)">
+          <Pane
+            label="Site password"
+            padded
+            action={
+              generatedPassword ? (
+                <>
+                  <Button size="xs" variant="light" onClick={saveEntry}>
+                    Save settings
+                  </Button>
+                  <CopyButton fullWidth={false} value={generatedPassword} label="Copy password" />
+                </>
+              ) : undefined
+            }
           >
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Site</Table.Th>
-                <Table.Th>Login</Table.Th>
-                <Table.Th>Version</Table.Th>
-                <Table.Th>Length</Table.Th>
-                <Table.Th>Character Classes</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {entries.length === 0 ? (
-                <Table.Tr>
-                  <Table.Td colSpan={6} style={{ textAlign: "center", color: "#888" }}>
-                    No entries yet
-                  </Table.Td>
-                </Table.Tr>
-              ) : (
-                entries.map((entry, idx) => (
-                  <Table.Tr key={entry.site + entry.login + entry.version + idx}>
-                    <Table.Td>{entry.site}</Table.Td>
-                    <Table.Td>{entry.login}</Table.Td>
-                    <Table.Td>{entry.version}</Table.Td>
-                    <Table.Td>{entry.length}</Table.Td>
-                    <Table.Td>
-                      {Object.keys(entry.options)
-                        .filter(key => entry.options[key as keyof typeof entry.options])
-                        .join(", ")}
-                    </Table.Td>
-                    <Table.Td>
-                      <Button
-                        size="xs"
-                        variant="light"
-                        onClick={() => {
-                          setSite(entry.site);
-                          setLogin(entry.login);
-                          setVersion(entry.version);
-                          setLength(entry.length);
-                          setOptions(entry.options);
-                        }}
-                      >
-                        Regenerate
-                      </Button>
-                      <Button
-                        size="xs"
+            {generatedPassword ? (
+              <>
+                <Text
+                  ff="var(--mono)"
+                  fz={24}
+                  fw={600}
+                  lh={1.35}
+                  style={{ overflowWrap: "anywhere" }}
+                >
+                  {generatedPassword}
+                </Text>
+                <Text size="sm" c="dimmed" maw="60ch">
+                  The same details always give this password. Raise the version to get a new one.
+                </Text>
+              </>
+            ) : (
+              <Empty icon={<BsShieldLock />}>
+                Fill in the site, login and main password. DevBox works out the same site password
+                every time, so there is nothing to sync.
+              </Empty>
+            )}
+          </Pane>
+          <Pane label="Saved settings" footer="Passwords are not saved, only what makes them.">
+            {entries.length === 0 ? (
+              <Empty>Save a site&apos;s settings to fill them in next time.</Empty>
+            ) : (
+              <PickList>
+                {entries.map((entry, idx) => (
+                  <PickRow
+                    key={entry.site + entry.login + entry.version + idx}
+                    selected={
+                      entry.site === site && entry.login === login && entry.version === version
+                    }
+                    onClick={() => {
+                      setSite(entry.site);
+                      setLogin(entry.login);
+                      setVersion(entry.version);
+                      setLength(entry.length);
+                      setOptions(entry.options);
+                    }}
+                    action={
+                      <ActionIcon
+                        variant="subtle"
                         color="red"
-                        variant="light"
-                        leftSection={<BsTrash />}
+                        aria-label={`Remove ${entry.site}`}
                         onClick={() => deleteEntry(entry)}
-                        ml={4}
                       >
-                        Remove
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
-                ))
-              )}
-            </Table.Tbody>
-          </Table>
-        </Stack>
-      </Box>
-    </Stack>
+                        <BsTrash size={14} />
+                      </ActionIcon>
+                    }
+                  >
+                    <Text size="sm" fw={560}>
+                      {entry.site}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {entry.login}, {entry.length} characters, version {entry.version}
+                    </Text>
+                  </PickRow>
+                ))}
+              </PickList>
+            )}
+          </Pane>
+        </Split>
+      </Split>
+    </Workspace>
   );
 }

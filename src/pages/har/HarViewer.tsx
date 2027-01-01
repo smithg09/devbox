@@ -1,7 +1,10 @@
-import React, { useState, useCallback } from "react";
-import { Stack, Group, Button, Text, Alert, Box, Modal, Divider, Tabs } from "@mantine/core";
+import React, { useState, useCallback, useRef } from "react";
+import { Pane, Split, Workspace } from "@/components/Pane";
+import { Button, Drawer, SegmentedControl, Text } from "@mantine/core";
+import classes from "./har.module.css";
 import { Dropzone } from "@mantine/dropzone";
-import { BsUpload, BsX, BsFileEarmark } from "react-icons/bs";
+import { Start, StartBar, StartBox } from "@/components/Start";
+import { sampleHar } from "./sample";
 import { useDisclosure } from "@mantine/hooks";
 
 import { HarFile, NetworkEntry } from "./types";
@@ -11,7 +14,32 @@ import { NetworkTable } from "./NetworkTable";
 import { RequestDetails } from "./RequestDetails";
 import { WaterfallView } from "./WaterfallView";
 import { PerformanceMetrics } from "./PerformanceMetrics";
-import { PerformanceTimeline } from "./PerformanceTimeline";
+
+const NO_FILTERS = {
+  search: "",
+  domain: "all",
+  method: "all",
+  status: "all",
+  resourceType: "all",
+};
+
+const STEPS = {
+  "Chrome and Edge": [
+    "Open developer tools and go to Network.",
+    "Reload the page or repeat what you want to look into.",
+    "Click the download icon in the Network toolbar.",
+  ],
+  Firefox: [
+    "Open developer tools and go to Network.",
+    "Reload the page or repeat what you want to look into.",
+    "Open the gear menu and choose Save All As HAR.",
+  ],
+  Safari: [
+    "Turn on developer features in Settings, under Advanced.",
+    "Open Web Inspector, go to Network and reload the page.",
+    "Click Export at the top right of the Network tab.",
+  ],
+};
 
 const HarViewer: React.FC = () => {
   const [harFile, setHarFile] = useState<HarFile | null>(null);
@@ -22,13 +50,7 @@ const HarViewer: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   // Filter and sort state
-  const [filters, setFilters] = useState({
-    search: "",
-    domain: "all",
-    method: "all",
-    status: "all",
-    resourceType: "all",
-  });
+  const [filters, setFilters] = useState(NO_FILTERS);
 
   const [sortField, setSortField] = useState("startedDateTime");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -37,48 +59,35 @@ const HarViewer: React.FC = () => {
   // Modal state for request details
   const [detailsOpened, { open: openDetails, close: closeDetails }] = useDisclosure(false);
 
-  const handleFileUpload = useCallback(async (files: File[]) => {
-    if (files.length === 0) return;
+  const openRef = useRef<() => void>(null);
+  const [browser, setBrowser] = useState<keyof typeof STEPS>("Chrome and Edge");
 
-    const file = files[0];
-    if (!file.name.endsWith(".har")) {
-      setError("Please upload a valid HAR file (.har extension)");
-      return;
-    }
-
-    setLoading(true);
+  const show = useCallback((har: HarFile) => {
+    const parsed = parseHarFile(har);
+    setHarFile(har);
+    setEntries(parsed);
+    setFilteredEntries(parsed);
+    setSelectedEntry(null);
     setError(null);
-
-    try {
-      // const text = await file.text();
-      const text = await file.text();
-      const harData: HarFile = JSON.parse(text);
-
-      // Validate HAR structure
-      if (!harData.log || !harData.log.entries) {
-        throw new Error("Invalid HAR file structure");
-      }
-
-      setHarFile(harData);
-      const parsedEntries = parseHarFile(harData);
-      setEntries(parsedEntries);
-      setFilteredEntries(parsedEntries);
-      setSelectedEntry(null);
-
-      // Reset filters
-      setFilters({
-        search: "",
-        domain: "all",
-        method: "all",
-        status: "all",
-        resourceType: "all",
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to parse HAR file");
-    } finally {
-      setLoading(false);
-    }
+    setFilters(NO_FILTERS);
   }, []);
+
+  const handleFileUpload = useCallback(
+    async ([file]: File[]) => {
+      if (!file) return;
+      setLoading(true);
+      try {
+        const har: HarFile = JSON.parse(await file.text());
+        if (!har.log?.entries) throw new Error("No entries");
+        show(har);
+      } catch {
+        setError(`${file.name} isn't a HAR recording. Export it from the Network tab again.`);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [show]
+  );
 
   // Update filtered entries when filters or sort changes
   React.useEffect(() => {
@@ -92,13 +101,7 @@ const HarViewer: React.FC = () => {
   }, []);
 
   const handleClearFilters = useCallback(() => {
-    setFilters({
-      search: "",
-      domain: "all",
-      method: "all",
-      status: "all",
-      resourceType: "all",
-    });
+    setFilters(NO_FILTERS);
   }, []);
 
   const handleSort = useCallback(
@@ -132,96 +135,80 @@ const HarViewer: React.FC = () => {
 
   if (!harFile) {
     return (
-      <Stack
-        className="overflow-padding"
-        gap="xl"
-        style={{ height: "100%", justifyContent: "center", overflow: "scroll" }}
-      >
-        <Box ta="center">
-          <Text size="xl" fw={600} mb="md">
-            HAR File Viewer
-          </Text>
-          <Text c="dimmed" mb="xl">
-            Analyze network requests from HAR files
-          </Text>
-        </Box>
-
-        <Dropzone
-          onDrop={handleFileUpload}
-          accept={{ "application/json": [".har"] }}
-          loading={loading}
-          style={{
-            minHeight: 200,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Group justify="center" gap="xl" style={{ pointerEvents: "none" }}>
-            <Dropzone.Accept>
-              <BsUpload size={50} color="var(--mantine-color-blue-6)" />
-            </Dropzone.Accept>
-            <Dropzone.Reject>
-              <BsX size={50} color="var(--mantine-color-red-6)" />
-            </Dropzone.Reject>
-            <Dropzone.Idle>
-              <BsFileEarmark size={50} color="var(--mantine-color-dimmed)" />
-            </Dropzone.Idle>
-
-            <Box>
-              <Text size="xl" inline>
-                Click to select HAR file here
-              </Text>
-              <Text size="sm" c="dimmed" inline mt={7}>
-                Upload a .har file exported from browser DevTools
-              </Text>
-            </Box>
-          </Group>
-        </Dropzone>
-
-        {error && (
-          <Alert color="red" mt="md">
-            {error}
-          </Alert>
-        )}
-
-        <Box ta="center">
-          <Text size="sm" c="dimmed">
-            💡 <strong>How to get a HAR file:</strong>
-          </Text>
-          <Text size="sm" c="dimmed" mt="xs">
-            1. Open DevTools (F12) → Network tab
-          </Text>
-          <Text size="sm" c="dimmed">
-            2. Perform the network requests you want to analyze
-          </Text>
-          <Text size="sm" c="dimmed">
-            3. Right-click in the Network tab → "Save all as HAR with content"
-          </Text>
-        </Box>
-      </Stack>
+      <Workspace>
+        <Split columns="minmax(0, 1fr)">
+          <Dropzone
+            onDrop={handleFileUpload}
+            onReject={([r]) => setError(`${r.file.name} isn't a HAR file.`)}
+            accept={{ "application/json": [".har", ".json"] }}
+            multiple={false}
+            loading={loading}
+            activateOnClick={false}
+            openRef={openRef}
+            className={classes.drop}
+          >
+            <Start text="Drop a HAR file anywhere here to find slow, failed or heavy requests. DevBox reads it on this device.">
+              <StartBox>
+                <div className={classes.help}>
+                  <SegmentedControl
+                    size="xs"
+                    value={browser}
+                    onChange={v => setBrowser(v as keyof typeof STEPS)}
+                    data={Object.keys(STEPS)}
+                  />
+                  <ol>
+                    {STEPS[browser].map(step => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                </div>
+                <StartBar>
+                  {error && (
+                    <Text size="sm" c="red.3" role="alert" mr="auto" maw={400}>
+                      {error}
+                    </Text>
+                  )}
+                  <Button variant="subtle" onClick={() => show(sampleHar())}>
+                    Open a sample
+                  </Button>
+                  <Button onClick={() => openRef.current?.()}>Choose a HAR file</Button>
+                </StartBar>
+              </StartBox>
+            </Start>
+          </Dropzone>
+        </Split>
+      </Workspace>
     );
   }
 
-  return (
-    <Box className="overflow-padding" style={{ height: "100%", overflow: "scroll" }}>
-      <Group justify="space-between">
-        <Box>
-          <Text fw={600} size="md">
-            HAR File Analysis
-          </Text>
-          <Text size="sm" c="dimmed">
-            {harFile?.log.creator.name} {harFile?.log.creator.version}
-            {harFile?.log.browser &&
-              ` • ${harFile.log.browser.name} ${harFile.log.browser.version}`}
-          </Text>
-        </Box>
-        <Button variant="light" size="sm" onClick={handleClearData}>
-          Load New File
-        </Button>
-      </Group>
-      <Divider my="md" />
+  const list = (
+    <div className={classes.view}>
+      {activeTab === "table" && (
+        <NetworkTable
+          entries={filteredEntries}
+          selectedEntry={selectedEntry}
+          onEntrySelect={handleEntrySelect}
+          sortField={sortField}
+          sortDirection={sortDirection}
+          onSort={handleSort}
+        />
+      )}
+      {activeTab === "waterfall" && (
+        <WaterfallView
+          entries={filteredEntries}
+          pages={harFile.log.pages ?? []}
+          selectedEntry={selectedEntry}
+          onEntrySelect={handleEntrySelect}
+        />
+      )}
+      {activeTab === "metrics" && (
+        <PerformanceMetrics entries={filteredEntries} onEntrySelect={handleEntrySelect} />
+      )}
+    </div>
+  );
 
+  return (
+    <Workspace>
       <NetworkFilters
         entries={entries}
         filteredEntries={filteredEntries}
@@ -229,60 +216,46 @@ const HarViewer: React.FC = () => {
         onFiltersChange={handleFiltersChange}
         onClearFilters={handleClearFilters}
       />
-      <Tabs value={activeTab} onChange={setActiveTab}>
-        <Tabs.List>
-          <Tabs.Tab value="table">Table View</Tabs.Tab>
-          <Tabs.Tab value="waterfall">Waterfall View</Tabs.Tab>
-          <Tabs.Tab value="metrics">Performance Metrics</Tabs.Tab>
-          <Tabs.Tab value="timeline">Performance Timeline</Tabs.Tab>
-        </Tabs.List>
+      <Split columns="minmax(0, 1fr)">
+        <Pane
+          label={
+            <SegmentedControl
+              size="xs"
+              value={activeTab ?? "table"}
+              onChange={setActiveTab}
+              data={[
+                { value: "table", label: "Requests" },
+                { value: "waterfall", label: "Waterfall" },
+                { value: "metrics", label: "Summary" },
+              ]}
+            />
+          }
+          action={
+            <Button variant="light" size="xs" onClick={handleClearData}>
+              Open another file
+            </Button>
+          }
+          footer={[
+            `Recorded by ${harFile.log.creator.name} ${harFile.log.creator.version}`,
+            harFile.log.browser && `${harFile.log.browser.name} ${harFile.log.browser.version}`,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+        >
+          {list}
+        </Pane>
+      </Split>
 
-        <Tabs.Panel value="table" pt="md">
-          <NetworkTable
-            entries={filteredEntries}
-            selectedEntry={selectedEntry}
-            onEntrySelect={handleEntrySelect}
-            sortField={sortField}
-            sortDirection={sortDirection}
-            onSort={handleSort}
-          />
-        </Tabs.Panel>
-
-        <Tabs.Panel value="waterfall" pt="md">
-          <WaterfallView
-            entries={filteredEntries}
-            selectedEntry={selectedEntry}
-            onEntrySelect={handleEntrySelect}
-          />
-        </Tabs.Panel>
-
-        <Tabs.Panel value="metrics" pt="md">
-          <PerformanceMetrics entries={filteredEntries} />
-        </Tabs.Panel>
-
-        <Tabs.Panel value="timeline" pt="md">
-          <PerformanceTimeline
-            entries={filteredEntries}
-            selectedEntry={selectedEntry}
-            onEntrySelect={handleEntrySelect}
-          />
-        </Tabs.Panel>
-      </Tabs>
-
-      {/* Request Details Modal */}
-      <Modal
+      <Drawer
         opened={detailsOpened}
         onClose={closeDetails}
-        title="Request Details"
-        size="xl"
-        styles={{
-          content: { height: "90vh" },
-          body: { height: "calc(90vh - 80px)", overflowY: "scroll" },
-        }}
+        title="Request details"
+        position="right"
+        size={620}
       >
         {selectedEntry && <RequestDetails entry={selectedEntry} />}
-      </Modal>
-    </Box>
+      </Drawer>
+    </Workspace>
   );
 };
 

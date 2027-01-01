@@ -1,6 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
-import { Alert, Box, Button, Container, Stack, Text, Title } from "@mantine/core";
-import { BsExclamationTriangle } from "react-icons/bs";
+import { Button, Code, Stack, Text, Title } from "@mantine/core";
 
 interface Props {
   children: ReactNode;
@@ -30,34 +29,27 @@ class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         this.props.fallback || (
-          <Container size="md" h="100%" style={{ paddingTop: "2rem" }}>
-            <Stack align="center" gap="md" justify="center">
-              <Box style={{ textAlign: "center" }}>
-                <BsExclamationTriangle size={48} color="var(--mantine-color-red-6)" />
-              </Box>
-              <Title order={2}>Something went wrong</Title>
-              <Text c="dimmed" ta="center">
-                An unexpected error occurred. Please try refreshing the page or contact support if
-                the problem persists.
-              </Text>
-              {process.env.NODE_ENV === "development" && this.state.error && (
-                <Alert color="red" title="Error Details" style={{ width: "100%" }}>
-                  <Text size="sm" ff="monospace">
-                    {this.state.error.message}
-                  </Text>
-                </Alert>
-              )}
-              <Button
-                onClick={() => {
-                  this.setState({ hasError: false, error: undefined });
-                  window.location.reload();
-                }}
-                variant="light"
-              >
-                Refresh Page
-              </Button>
-            </Stack>
-          </Container>
+          <Stack
+            role="alert"
+            h="100%"
+            align="flex-start"
+            justify="center"
+            gap="md"
+            p={40}
+            maw={560}
+          >
+            <Title order={2}>This screen stopped working</Title>
+            <Text c="dimmed">
+              Reload to try again. If it keeps happening, report it on GitHub with the message
+              below.
+            </Text>
+            {this.state.error && (
+              <Code block w="100%" style={{ whiteSpace: "pre-wrap" }}>
+                {this.state.error.message}
+              </Code>
+            )}
+            <Button onClick={() => window.location.reload()}>Reload DevBox</Button>
+          </Stack>
         )
       );
     }

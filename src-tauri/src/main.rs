@@ -16,7 +16,11 @@ use tauri_plugin_opener::OpenerExt;
 use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial};
 
 mod commands;
-use commands::{fetch_rss, fetch_url, start_webhook_server, stop_webhook_server, RssCache, WebhookServerState};
+use commands::{
+  fetch_rss, fetch_url, http_request, mcp_app_close, mcp_app_open, serve_mcp_app, sign_in_cancel,
+  sign_in_listen, sign_in_wait, start_webhook_server, stop_webhook_server, McpApps, RssCache,
+  SignInState, WebhookServerState,
+};
 
 #[tauri::command]
 async fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
@@ -34,7 +38,10 @@ fn main() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_clipboard_manager::init())
+    .register_uri_scheme_protocol("mcpapp", serve_mcp_app)
     .setup(|app| {
+      app.manage(McpApps::default());
+      app.manage(SignInState::default());
       app.manage(Client::builder().build().unwrap());
       app.manage(RssCache::new());
       app.manage(Arc::new(WebhookServerState::new()));
@@ -55,6 +62,8 @@ fn main() {
           .resizable(true)
           .min_inner_size(850.0, 600.0)
           .fullscreen(false)
+          // Otherwise the window keeps dropped files and the page never sees them.
+          .disable_drag_drop_handler()
           .transparent(true);
         // Only set title_bar_style on platforms that support it (macOS).
         // The `TitleBarStyle` type and `title_bar_style` builder are gated
@@ -118,7 +127,19 @@ fn main() {
         .build(app)?;
       Ok(())
     })
-    .invoke_handler(tauri::generate_handler![fetch_rss, fetch_url, open_external, start_webhook_server, stop_webhook_server])
+    .invoke_handler(tauri::generate_handler![
+      fetch_rss,
+      fetch_url,
+      http_request,
+      mcp_app_close,
+      mcp_app_open,
+      open_external,
+      sign_in_cancel,
+      sign_in_listen,
+      sign_in_wait,
+      start_webhook_server,
+      stop_webhook_server
+    ])
     .run(tauri::generate_context!())
     .expect("[TAURI] Error running application");
 }

@@ -1,0 +1,234 @@
+/* The space on top holds the band of light, and the strip that drags the desktop window. */
+.workspace {
+  box-sizing: border-box;
+  padding-top: 22px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.workspace:has([data-start]) {
+  padding-top: 0;
+}
+.workspace:has([data-start]) .split {
+  border-top: 0;
+}
+.workspace > :not(.split) {
+  flex: none;
+  padding: 10px 16px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* Without this a row grows to fit its content, and the content never scrolls. */
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-top: 1px solid var(--app-rule);
+}
+.split > * + * {
+  border-left: 1px solid var(--app-rule);
+}
+.split.rows {
+  grid-template-columns: minmax(0, 1fr);
+}
+.split.rows > * + * {
+  border-left: 0;
+  border-top: 1px solid var(--app-rule);
+}
+.split .split {
+  border-top: 0;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  flex: none;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 5px 8px 5px 16px;
+  border-bottom: 1px solid var(--app-rule);
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  max-width: 100%;
+  font-size: 13.5px;
+  font-weight: 620;
+  white-space: nowrap;
+  color: #fff;
+}
+/* In a narrow pane the controls drop to a second line. Their labels are never cut. */
+.action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+.action > * {
+  flex-shrink: 0;
+}
+.field {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--app-field);
+}
+.padded {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 16px 24px;
+  overflow: auto;
+  background: none;
+}
+.padded > * {
+  flex-shrink: 0;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 4px 16px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-soft);
+  border-top: 1px solid var(--app-rule);
+}
+
+.text {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  font: 13.5px/1.65 var(--mono);
+  color: var(--mantine-color-text);
+  background: none;
+  overflow-wrap: anywhere;
+}
+.text::placeholder {
+  color: var(--mantine-color-dark-3);
+}
+/* The caret marks a focused text pane with the mouse. This marks it for the keyboard too. */
+.field:has(> .text:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--tint-strong);
+}
+
+.empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  flex: 1;
+  height: 100%;
+  min-height: 140px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--app-soft);
+}
+.empty p {
+  max-width: 34ch;
+  margin: 0;
+  text-wrap: balance;
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 23px;
+  color: var(--mantine-color-dark-1);
+  border-radius: 12px;
+  background: #ffffff0d;
+  box-shadow: var(--control-edge);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6px;
+  overflow: auto;
+}
+.list > * {
+  flex-shrink: 0;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  padding-right: 6px;
+  transition: background-color 0.15s;
+}
+.pickMain {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 6px 9px 12px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.pickMain:focus-visible {
+  outline: 2px solid #c9d2ff;
+}
+.pick:hover {
+  background: #ffffff0d;
+}
+.pick[data-selected] {
+  background: #ffffff1a;
+}
+
+.status {
+  --dot: #8a8a8a;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+  color: var(--mantine-color-dark-1);
+}
+.status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.status[data-tone="on"] {
+  --dot: #66c997;
+}
+.status[data-tone="busy"] {
+  --dot: #e3b768;
+}
+.status[data-tone="error"] {
+  --dot: #ff8f7a;
+}

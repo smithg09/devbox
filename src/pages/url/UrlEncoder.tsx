@@ -1,4 +1,7 @@
-import { Alert, Group, NativeSelect, SegmentedControl, Stack, Textarea } from "@mantine/core";
+import { receive } from "@/utils/handoff";
+import { Pane, PaneText, Split, Workspace, textFacts } from "@/components/Pane";
+import { CopyButton } from "@/components/CopyButton";
+import { Alert, Group, NativeSelect, SegmentedControl } from "@mantine/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BsExclamationTriangle } from "react-icons/bs";
 import { decodeAuto, encodeFormUrlencoded, encodeUri, encodeUriComponentStrict } from "./utils/url";
@@ -6,11 +9,14 @@ import { decodeAuto, encodeFormUrlencoded, encodeUri, encodeUriComponentStrict }
 type Mode = "encode" | "decode";
 
 export default function UrlEncoder() {
-  const [mode, setMode] = useState<Mode>("encode");
+  const [pasted] = useState(() => receive("/url-encoder"));
+  const [mode, setMode] = useState<Mode>(
+    pasted && /%[0-9a-f]{2}/i.test(pasted) ? "decode" : "encode"
+  );
   const [preset, setPreset] = useState<string>("encodeURIComponent");
   const [plusAsSpace, setPlusAsSpace] = useState<boolean>(true);
   const [input, setInput] = useState<string>(
-    "https://user:pass@example.com:8080/path/seg?foo=bar&foo=2#hash"
+    pasted ?? "https://user:pass@example.com:8080/path/seg?foo=bar&foo=2#hash"
   );
   const [error, setError] = useState<string | undefined>();
 
@@ -50,8 +56,8 @@ export default function UrlEncoder() {
   }, [mode, preset]);
 
   return (
-    <Stack className="overflow-padding overflow-auto" gap="md" style={{ height: "100%" }}>
-      <Group justify="space-between">
+    <Workspace>
+      <Group gap="md">
         <SegmentedControl
           size="xs"
           value={mode}
@@ -91,16 +97,23 @@ export default function UrlEncoder() {
         </Alert>
       )}
 
-      <Group grow align="flex-start">
-        <Textarea
-          autosize
-          minRows={10}
-          label="Input"
-          value={input}
-          onChange={e => setInput(e.currentTarget.value)}
-        />
-        <Textarea autosize minRows={10} label="Output" value={output} readOnly />
-      </Group>
-    </Stack>
+      <Split>
+        <Pane label="Input" footer={textFacts(input)}>
+          <PaneText
+            aria-label="Input"
+            placeholder="Paste a URL or any text"
+            value={input}
+            onChange={e => setInput(e.currentTarget.value)}
+          />
+        </Pane>
+        <Pane
+          label="Result"
+          footer={textFacts(output)}
+          action={<CopyButton fullWidth={false} value={output} label="Copy result" />}
+        >
+          <PaneText aria-label="Result" value={output} readOnly />
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

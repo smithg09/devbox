@@ -1,20 +1,11 @@
-import {
-  Accordion,
-  Box,
-  Divider,
-  Group,
-  Select,
-  Stack,
-  Text,
-  Tooltip,
-  useMantineTheme,
-} from "@mantine/core";
-import { cloneElement, ReactElement, useCallback, useEffect, useMemo, useState } from "react";
+import { Accordion, Select, Tooltip } from "@mantine/core";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import cx from "clsx";
 import { useLocation, useNavigate } from "react-router-dom";
 import classes from "./styles.module.css";
 
+import { APP_CONFIG } from "@/constants/app";
 import { moduleRegistry } from "@/constants/tools";
 import { useSidebarShortcuts } from "@/hooks/useSidebarShortcuts";
 import { useSidebarState } from "@/hooks/useSidebarState";
@@ -22,59 +13,60 @@ import { isTauri } from "@/utils/isTauri";
 import { formatShortcutDisplay } from "@/utils/keyboard";
 import { DragDropContext, Draggable, Droppable, OnDragEndResponder } from "@hello-pangea/dnd";
 import { useLocalStorage } from "@mantine/hooks";
-import { BsDownload, BsGear, BsHouse, BsSearch } from "react-icons/bs";
-import { SidebarConfig } from "../Settings";
-import { SIDEBAR_CONSTANTS } from "./constants";
+import { BsChevronRight, BsDownload, BsGear, BsHouse, BsSearch } from "react-icons/bs";
+import { Logo } from "../Logo";
+import { DEFAULT_SIDEBAR_CONFIG, SidebarConfig } from "../Settings";
 import Tool from "./Tool";
-import { DropDownItem, Props, SidebarTool } from "./types";
-import { APP_CONFIG } from "@/constants/app";
+import { Props } from "./types";
+
+const DASHBOARD = { id: "dashboard", to: "/dashboard", icon: <BsHouse />, text: "Dashboard" };
+const SETTINGS = { id: "settings", to: "/settings", icon: <BsGear />, text: "Settings" };
+const DOWNLOAD = {
+  id: "download",
+  to: `${APP_CONFIG.RELEASES_URL}/latest`,
+  icon: <BsDownload />,
+  text: "Download the app",
+};
 
 export const Sidebar = ({ collapsed, setCollapsed }: Props) => {
   const location = useLocation();
-  const theme = useMantineTheme();
   const nav = useNavigate();
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const { sidebarTools, updateSidebarOrder } = useSidebarState();
   const { searchInputRef } = useSidebarShortcuts({ collapsed, setCollapsed });
   const [sidebarConfig] = useLocalStorage<SidebarConfig>({
     key: "sidebarConfig",
-    defaultValue: {
-      showDescription: true,
-      showModules: true,
-      hiddenTools: [],
-    },
+    defaultValue: DEFAULT_SIDEBAR_CONFIG,
   });
 
   const { showDescription, hiddenTools, showModules } = sidebarConfig;
   const [openedModule, setOpenedModule] = useState<string | null>(null);
 
-  useEffect(() => {
-    const active = document.querySelector(`.${classes.activeItem}`);
-    if (active) {
-      active.scrollIntoView({
-        block: SIDEBAR_CONSTANTS.SCROLL_BEHAVIOR.BLOCK,
-        behavior: SIDEBAR_CONSTANTS.SCROLL_BEHAVIOR.BEHAVIOR,
-      });
-    }
-  }, [classes.activeItem, location.pathname, sidebarTools]);
+  const visibleTools = useMemo(
+    () => sidebarTools.filter(tool => !hiddenTools.includes(tool.id)),
+    [sidebarTools, hiddenTools]
+  );
 
   useEffect(() => {
     const activeTool = sidebarTools.find(tool => tool.to === location.pathname);
-    if (activeTool && activeTool.module) {
-      setOpenedModule(activeTool.module);
-    } else {
-      setOpenedModule(null);
-    }
+    setOpenedModule(activeTool?.module ?? null);
   }, [location.pathname, sidebarTools]);
 
-  const dropDownItems: DropDownItem[] = useMemo(() => {
-    return sidebarTools.map(tool => ({
-      label: tool.text,
-      value: tool.to,
-      icon: tool.icon,
-      id: tool.id,
-    }));
-  }, [sidebarTools]);
+  // Bring the current tool into view, after its module has finished opening.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      scrollRef.current
+        ?.querySelector('[aria-current="page"]')
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 240);
+    return () => clearTimeout(t);
+  }, [location.pathname, sidebarTools, collapsed, showModules]);
+
+  const searchOptions = useMemo(
+    () => sidebarTools.map(tool => ({ label: tool.text, value: tool.to })),
+    [sidebarTools]
+  );
 
   const onDragEnd: OnDragEndResponder = useCallback(
     result => {
@@ -82,339 +74,155 @@ export const Sidebar = ({ collapsed, setCollapsed }: Props) => {
         return;
       }
 
+      // Indexes count visible rows only, so find the same places in the full list.
+      const moved = visibleTools[result.source.index];
+      const target = visibleTools[result.destination.index];
       const items = [...sidebarTools];
-      const [reorderedItem] = items.splice(result.source.index, 1);
-      items.splice(result.destination.index, 0, reorderedItem);
+      const to = items.indexOf(target);
+      items.splice(items.indexOf(moved), 1);
+      items.splice(to, 0, moved);
 
       updateSidebarOrder(items);
     },
-    [sidebarTools, updateSidebarOrder]
+    [sidebarTools, visibleTools, updateSidebarOrder]
   );
 
-  const handleNavigation = useCallback(
-    (path: string) => {
-      nav(path);
-    },
-    [nav]
-  );
+  const handleNavigation = useCallback((path: string) => nav(path), [nav]);
 
-  return (
-    <Stack
-      className={classes.sidebarContainer}
-      id="sidebar"
-      w={"auto"}
-      px="sm"
-      align={collapsed ? "center" : undefined}
-      gap={4}
-    >
-      <Stack
-        className={cx(classes.headerSection, {
-          [classes.collapsedHeaderSection]: collapsed,
-          [classes.tauriHeaderSection]: isTauri(),
-        })}
-        gap={2}
-      >
-        <Group wrap="nowrap" align="center" gap={2} ml={-4}>
-          <Box style={{ color: "#324298" }} p={8} pb={4} size={32}>
-            {isTauri() ? (
-              <img src="/logo.png" alt="Devbox" width={32} height={32} />
-            ) : (
-              <img src="/logo.png" alt="Devbox" width={38} height={38} />
-            )}
-          </Box>
-          <Text size={theme?.fontSizes?.xl} fw={700} display={collapsed ? "none" : "block"}>
-            DevBox
-            <Text hidden size="10px" pt={2} c="dimmed">
-              Your central hub for dev tools
-            </Text>
-          </Text>
-        </Group>
-        <Select
-          ref={searchInputRef}
-          data={dropDownItems}
-          leftSectionPointerEvents="none"
-          leftSection={<BsSearch size={SIDEBAR_CONSTANTS.ICON_SIZE.SMALL} />}
-          onChange={value => {
-            if (value) {
-              handleNavigation(value);
-            }
+  const row = (tool: React.ComponentProps<typeof Tool>["tool"], external = false) =>
+    collapsed ? (
+      <Tooltip label={tool.text} key={tool.id} position="right" openDelay={0}>
+        <div>
+          <Tool tool={tool} handleNavigation={handleNavigation} external={external} collapsed />
+        </div>
+      </Tooltip>
+    ) : (
+      <Tool
+        key={tool.id}
+        tool={tool}
+        showDescription={showDescription}
+        handleNavigation={handleNavigation}
+        external={external}
+      />
+    );
+
+  const renderTools = () => {
+    if (collapsed) return visibleTools.map(tool => row(tool));
+
+    if (showModules) {
+      return (
+        <Accordion
+          value={openedModule}
+          onChange={setOpenedModule}
+          chevronPosition="left"
+          chevron={<BsChevronRight size={14} />}
+          classNames={{
+            item: classes.module,
+            control: classes.moduleControl,
+            label: classes.moduleLabel,
+            chevron: classes.moduleChevron,
+            content: classes.moduleContent,
           }}
-          size="xs"
-          placeholder={`Search tools... (${formatShortcutDisplay("K")})`}
-          display={collapsed ? "none" : "block"}
-          styles={{
-            input: {
-              backgroundColor: "transparent",
-            },
-            dropdown: {
-              backgroundColor:
-                "light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6))",
-            },
-          }}
-          allowDeselect={false}
-          searchable
-          clearable
-        />
-      </Stack>
+        >
+          {Object.values(moduleRegistry)
+            .filter(module => visibleTools.some(tool => tool.module === module.id))
+            .map(module => (
+              <Accordion.Item key={module.id} value={module.id}>
+                <Accordion.Control title={module.description}>
+                  {module.name}
+                  <span className={classes.moduleCount} aria-hidden>
+                    {visibleTools.filter(t => t.module === module.id).length}
+                  </span>
+                </Accordion.Control>
+                <Accordion.Panel>
+                  {visibleTools.filter(t => t.module === module.id).map(tool => row(tool))}
+                </Accordion.Panel>
+              </Accordion.Item>
+            ))}
+        </Accordion>
+      );
+    }
 
-      {/* Dashboard fixed item below search */}
-      {!collapsed ? (
-        <Stack className={classes.dashboardContainer} gap={4}>
-          <Tool
-            tool={
-              {
-                id: "dashboard",
-                to: "/dashboard",
-                icon: <BsHouse />,
-                text: "Dashboard",
-                description: "Your daily developer hub",
-                module: "utilities",
-              } as SidebarTool
-            }
-            showDescription={showDescription}
-            handleNavigation={handleNavigation}
-          />
-          <Divider w="100%" mx="auto" mt={4} />
-        </Stack>
-      ) : (
-        <>
-          <Tooltip label={"Dashboard"} position="left" multiline>
-            <Box
-              className={cx(classes.collapsedIconItem, {
-                [classes.activeItem]: location.pathname === "/dashboard",
-              })}
-              onClick={() => handleNavigation("/dashboard")}
-              mt={8}
-              mb={4}
-            >
-              {cloneElement((<BsHouse />) as ReactElement, {
-                size: SIDEBAR_CONSTANTS.ICON_SIZE.LARGE,
-              })}
-            </Box>
-          </Tooltip>
-          <Divider w="90%" mx="auto" />
-        </>
-      )}
-
-      {!collapsed ? (
-        <>
-          {showModules ? (
-            <Stack className={classes.moduleNavigationSection}>
-              <Accordion
-                variant="filled"
-                radius={0}
-                mb={10}
-                classNames={{
-                  item: classes.accordionItem,
-                  content: classes.accordionContent,
-                }}
-                value={openedModule}
-                onChange={setOpenedModule}
-              >
-                {Object.values(moduleRegistry)
-                  .filter(module => sidebarTools.find(tool => tool.module === module.id))
-                  .map(module => (
-                    <Accordion.Item key={module.id} value={module.id}>
-                      <Accordion.Control>
-                        <Group
-                          wrap="nowrap"
-                          style={{ whiteSpace: "nowrap" }}
-                          gap={8}
-                          title={module.description}
-                        >
-                          {cloneElement(module.icon as ReactElement, {
-                            size: SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM,
-                            flex: 1,
-                            style: {
-                              minWidth: SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM,
-                              marginRight: 1,
-                            },
-                          })}
-                          <Group gap={8} w="95%">
-                            <Text size="12px" fw="500">
-                              {module.name}
-                            </Text>
-                            {showDescription && (
-                              <Text
-                                size="11px"
-                                c="dimmed"
-                                w="80%"
-                                styles={{
-                                  root: {
-                                    whiteSpace: "nowrap",
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                  },
-                                }}
-                              >
-                                {module.description}
-                              </Text>
-                            )}
-                          </Group>
-                        </Group>
-                      </Accordion.Control>
-                      <Accordion.Panel>
-                        <Box>
-                          {sidebarTools
-                            .filter(t => t.module === module.id)
-                            .filter(t => !hiddenTools.includes(t.id))
-                            .map(tool => (
-                              <Tool
-                                key={tool.id}
-                                tool={tool}
-                                showDescription={showDescription}
-                                handleNavigation={handleNavigation}
-                                isModule
-                              />
-                            ))}
-                        </Box>
-                      </Accordion.Panel>
-                    </Accordion.Item>
-                  ))}
-              </Accordion>
-            </Stack>
-          ) : (
-            <Stack className={classes.navigationSection}>
-              <DragDropContext onDragEnd={onDragEnd}>
-                <Droppable droppableId="droppable">
+    return (
+      <DragDropContext onDragEnd={onDragEnd}>
+        <Droppable droppableId="droppable">
+          {provided => (
+            <div {...provided.droppableProps} ref={provided.innerRef}>
+              {visibleTools.map((tool, index) => (
+                <Draggable
+                  key={tool.id}
+                  draggableId={tool.id.toString()}
+                  index={index}
+                  disableInteractiveElementBlocking
+                >
                   {provided => (
-                    <div {...provided.droppableProps} ref={provided.innerRef}>
-                      {sidebarTools
-                        .filter(tool => !hiddenTools.includes(tool.id))
-                        .map((tool, index) => (
-                          <Draggable key={tool.id} draggableId={tool.id.toString()} index={index}>
-                            {provided => (
-                              <div
-                                ref={provided.innerRef}
-                                {...provided.draggableProps}
-                                {...provided.dragHandleProps}
-                                style={{
-                                  ...provided.draggableProps.style,
-                                  userSelect: "none",
-                                }}
-                              >
-                                <Tool
-                                  tool={tool}
-                                  showDescription={showDescription}
-                                  handleNavigation={handleNavigation}
-                                />
-                              </div>
-                            )}
-                          </Draggable>
-                        ))}
-                      {provided.placeholder}
+                    <div
+                      ref={provided.innerRef}
+                      {...provided.draggableProps}
+                      {...provided.dragHandleProps}
+                      style={provided.draggableProps.style as React.CSSProperties}
+                    >
+                      {row(tool)}
                     </div>
                   )}
-                </Droppable>
-              </DragDropContext>
-            </Stack>
+                </Draggable>
+              ))}
+              {provided.placeholder}
+            </div>
           )}
-        </>
-      ) : (
-        <Stack className={classes.collapsedIconsContainer}>
-          {sidebarTools.map(tool => (
-            <Tooltip label={tool.text} key={tool.id} position="left" multiline>
-              <Box
-                className={cx(classes.collapsedIconItem, {
-                  [classes.activeItem]: location.pathname === tool.to,
-                })}
-                onClick={() => handleNavigation(tool.to)}
-                color={theme.colors?.[tool?.iconColor || "primary"]?.[6]}
-              >
-                {cloneElement(tool.icon as ReactElement, {
-                  size: SIDEBAR_CONSTANTS.ICON_SIZE.LARGE,
-                })}
-              </Box>
-            </Tooltip>
-          ))}
-        </Stack>
-      )}
+        </Droppable>
+      </DragDropContext>
+    );
+  };
 
-      <Divider w="90%" mx="auto" mt={0} />
-      <Stack className={classes.settingsSection} mt={4}>
-        {!isTauri() && (
-          <Box
-            className={cx(classes.navigationItem)}
-            onClick={() => window.open(APP_CONFIG.RELEASES_URL, "_blank")}
-          >
-            <Box className={classes.itemContent} w="100%">
-              {collapsed ? (
-                <BsGear size={SIDEBAR_CONSTANTS.ICON_SIZE.LARGE} />
-              ) : (
-                <>
-                  <BsDownload
-                    size={SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM}
-                    style={{ minWidth: SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM }}
-                  />
-                  <Box w="80%">
-                    <Text size="xs" fw="450">
-                      Download App
-                      {showDescription && (
-                        <Text
-                          size="11px"
-                          c="dimmed"
-                          mt={2}
-                          w="100%"
-                          styles={{
-                            root: {
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            },
-                          }}
-                        >
-                          Get the desktop app for the best experience
-                        </Text>
-                      )}
-                    </Text>
-                  </Box>
-                </>
-              )}
-            </Box>
-          </Box>
+  return (
+    <nav
+      className={classes.sidebarContainer}
+      style={{ display: "flex", flexDirection: "column" }}
+      aria-label="Tools"
+    >
+      <div
+        className={cx(classes.header, {
+          [classes.collapsedHeader]: collapsed,
+          [classes.tauriHeader]: isTauri(),
+        })}
+      >
+        <div className={classes.brand}>
+          <Logo />
+          {!collapsed && "DevBox"}
+        </div>
+        {!collapsed && (
+          <Select
+            ref={searchInputRef}
+            data={searchOptions}
+            leftSectionPointerEvents="none"
+            leftSection={<BsSearch size={13} />}
+            rightSection={<span />}
+            value={null}
+            onChange={value => {
+              if (value) {
+                handleNavigation(value);
+                searchInputRef.current?.blur();
+              }
+            }}
+            size="xs"
+            placeholder={`Search tools (${formatShortcutDisplay("K")})`}
+            aria-label="Search tools"
+            nothingFoundMessage="No tool matches that"
+            searchable
+          />
         )}
-        <Box
-          className={cx(classes.navigationItem, {
-            [classes.selectedNavigationItem]: location.pathname === "/settings",
-          })}
-          onClick={() => handleNavigation("/settings")}
-        >
-          <Box className={classes.itemContent} w="100%">
-            {collapsed ? (
-              <BsGear size={SIDEBAR_CONSTANTS.ICON_SIZE.LARGE} />
-            ) : (
-              <>
-                <BsGear
-                  size={SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM}
-                  style={{ minWidth: SIDEBAR_CONSTANTS.ICON_SIZE.MEDIUM }}
-                />
-                <Box w="80%">
-                  <Text size="xs" fw={location.pathname === "/settings" ? "600" : "450"}>
-                    Settings
-                    {showDescription && (
-                      <Text
-                        size="11px"
-                        c="dimmed"
-                        mt={2}
-                        w="100%"
-                        styles={{
-                          root: {
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          },
-                        }}
-                      >
-                        Customize your experience
-                      </Text>
-                    )}
-                  </Text>
-                </Box>
-              </>
-            )}
-          </Box>
-        </Box>
-      </Stack>
-    </Stack>
+      </div>
+
+      <div className={classes.scroll} ref={scrollRef}>
+        {row(DASHBOARD)}
+        {renderTools()}
+      </div>
+
+      <div className={classes.footer}>
+        {!isTauri() && row(DOWNLOAD, true)}
+        {row(SETTINGS)}
+      </div>
+    </nav>
   );
 };

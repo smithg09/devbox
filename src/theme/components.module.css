@@ -1,0 +1,178 @@
+/* Shared control styles. Values come from the tokens in index.css. */
+
+.button {
+  font-weight: 580;
+  letter-spacing: 0;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    filter 0.15s,
+    transform 0.12s var(--ease);
+
+  &[data-variant="filled"],
+  &[data-variant="danger"] {
+    box-shadow: var(--key-edge);
+    &:hover {
+      filter: brightness(1.08);
+    }
+  }
+  &[data-variant="light"],
+  &[data-variant="default"] {
+    box-shadow: var(--control-edge);
+  }
+  &:active:not([data-disabled], :disabled) {
+    transform: translateY(1px);
+  }
+
+  &[data-disabled],
+  &:disabled {
+    background: #ffffff0a;
+    color: var(--mantine-color-dark-3);
+    box-shadow: inset 0 0 0 1px #ffffff0f;
+    filter: none;
+    transform: none;
+  }
+}
+
+.actionIcon {
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &[data-variant="filled"] {
+    box-shadow: var(--key-edge);
+  }
+  &[data-variant="light"],
+  &[data-variant="default"] {
+    box-shadow: var(--control-edge);
+  }
+}
+
+/* Fields sit below the panel, the way they do in the landing page's window. */
+.input {
+  background-color: var(--app-field);
+  border-color: var(--app-line);
+  transition: border-color 0.15s;
+
+  &::placeholder {
+    color: var(--mantine-color-dark-3);
+    opacity: 1;
+  }
+  &:hover:not(:disabled, :focus, [data-error]) {
+    border-color: #5a5a5a;
+  }
+  &:focus,
+  &:focus-within {
+    border-color: var(--focus);
+  }
+}
+
+.label {
+  font-weight: 560;
+  margin-bottom: 5px;
+}
+.description {
+  color: var(--app-soft);
+}
+
+.segmented {
+  background: var(--app-field);
+  box-shadow: inset 0 0 0 1px #ffffff0f;
+}
+.segmentedIndicator {
+  background: #404040;
+  box-shadow:
+    inset 0 1px 0 #ffffff1f,
+    0 1px 2px #00000066;
+}
+.segmentedLabel {
+  font-weight: 560;
+  color: var(--app-soft);
+  &[data-active] {
+    color: #fff;
+  }
+}
+
+.tabsList {
+  --tab-border-color: var(--app-line);
+  --tabs-list-border-width: 1px;
+}
+.tab {
+  font-weight: 560;
+  color: var(--app-soft);
+  border-bottom-width: 2px;
+  &:hover {
+    color: #fff;
+    background: #ffffff0d;
+  }
+  &[data-active] {
+    color: #fff;
+    border-color: var(--tint-strong);
+  }
+}
+
+.table {
+  --table-border-color: #ffffff17;
+  --table-striped-color: #ffffff08;
+  --table-highlight-on-hover-color: #ffffff0d;
+}
+.th {
+  font-weight: 560;
+  color: var(--app-soft);
+}
+
+.badge {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 560;
+  border-radius: 6px;
+}
+
+.alert {
+  border: 0;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.alertTitle {
+  font-weight: 620;
+}
+
+.paper {
+  background-color: var(--app-raised);
+  border-color: #ffffff14;
+}
+
+.floating {
+  background-color: var(--app-pop);
+  border: 1px solid #ffffff1f;
+  box-shadow:
+    0 0 0 1px #0b0b0b,
+    0 18px 50px -12px #000000cc;
+}
+.modalHeader {
+  background: transparent;
+}
+.title {
+  font-size: 1.15rem;
+  font-weight: 660;
+  font-stretch: 112%;
+  letter-spacing: -0.012em;
+}
+
+.checkbox {
+  &:not(:checked) {
+    background: var(--app-field);
+    border-color: #5a5a5a;
+  }
+}
+.switchTrack {
+  border-color: transparent;
+}
+
+.tooltip {
+  background: #3a3a3a;
+  color: #fff;
+  font-weight: 500;
+  box-shadow:
+    inset 0 1px 0 #ffffff1a,
+    0 6px 18px #00000080;
+}

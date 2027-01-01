@@ -1,5 +1,7 @@
+import { receive } from "@/utils/handoff";
+import { Pane, Split, Workspace, textFacts } from "@/components/Pane";
 import { CopyButton } from "@/components/CopyButton";
-import { Box, Group, NativeSelect, Select, Stack, Switch, Text, TextInput } from "@mantine/core";
+import { Group, NativeSelect, Select, Switch, TextInput } from "@mantine/core";
 import { InputData, jsonInputForTargetLanguage, quicktype } from "quicktype-core";
 import { useCallback, useEffect, useState } from "react";
 
@@ -9,7 +11,7 @@ import { LANGUAGE_OPTION_DEFS, initialLanguageOptionValues } from "./languageOpt
 
 export default function Quicktype() {
   const [output, setOutput] = useState("");
-  const [input, setInput] = useState(DEFAULT_INPUT);
+  const [input, setInput] = useState<string>(() => receive("/quicktype") ?? DEFAULT_INPUT);
   const [language, setLanguage] = useState<string | undefined>(DEFAULT_LANG);
   const [typeName, setTypeName] = useState(DEFAULT_NAME);
   const [langOptions, setLangOptions] = useState<Record<string, string>>(
@@ -51,13 +53,13 @@ export default function Quicktype() {
   }, [input, language, typeName, generateQuickType]);
 
   return (
-    <Stack className="overflow-padding" h="100%" gap={8}>
+    <Workspace>
       <Group gap="xs" dir="row" justify="space-between" align="flex-end">
         <Group align="flex-start">
           <TextInput
             size="xs"
             label="Name"
-            placeholder="Enter type name here..."
+            placeholder="Type name"
             value={typeName}
             onChange={e => setTypeName(e.currentTarget.value)}
           />
@@ -120,46 +122,22 @@ export default function Quicktype() {
           </Group>
         )}
       </Group>
-      <Group wrap="nowrap" gap={8} mt={4} style={{ height: "100%", width: "100%" }}>
-        <Box h="100%" w="30%">
-          <Text size="sm" c="dimmed" fw="600" mb={8}>
-            JSON Input
-          </Text>
-          <Box style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }} h="100%">
-            <MonacoEditor
-              width="100%"
-              value={input}
-              language="json"
-              setValue={e => setInput(e || "")}
-              extraOptions={{ automaticLayout: true }}
-            />
-          </Box>
-        </Box>
-        <Box h="100%" w="70%" flex={1}>
-          <Group justify="flex-end">
-            <CopyButton
-              fullWidth={false}
-              size="xs"
-              variant="light"
-              value={output}
-              label="Copy Output"
-              style={{
-                position: "relative",
-                top: -8,
-              }}
-            />
-          </Group>
-
-          <Box style={{ borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }} h="100%">
-            <MonacoEditor
-              width="100%"
-              value={output}
-              language={LANGUAGE_PRESET.find(l => l.language === language)?.sourceLang || "text"}
-              extraOptions={{ readOnly: true, automaticLayout: true }}
-            />
-          </Box>
-        </Box>
-      </Group>
-    </Stack>
+      <Split columns="minmax(0, 2fr) minmax(0, 3fr)">
+        <Pane label="JSON" footer={textFacts(input)}>
+          <MonacoEditor value={input} language="json" setValue={e => setInput(e || "")} />
+        </Pane>
+        <Pane
+          label="Types"
+          footer={textFacts(output)}
+          action={<CopyButton fullWidth={false} value={output} label="Copy types" />}
+        >
+          <MonacoEditor
+            value={output}
+            language={LANGUAGE_PRESET.find(l => l.language === language)?.sourceLang || "text"}
+            extraOptions={{ readOnly: true }}
+          />
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }

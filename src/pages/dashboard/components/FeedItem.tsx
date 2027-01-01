@@ -1,7 +1,8 @@
-import { getInitials, stringToColor } from "@/utils/avatar";
+import { getInitials } from "@/utils/avatar";
 import { openExternal } from "@/utils/openExternal";
-import { Anchor, Box, Group, Paper, Stack, Text } from "@mantine/core";
-import classes from "../styles.module.css";
+import { useState } from "react";
+import { useCover } from "../hooks/useCover";
+import classes from "../news.module.css";
 
 export type RssItem = {
   title: string;
@@ -14,89 +15,130 @@ export type RssItem = {
   previewImageUrl?: string;
 };
 
-type FeedItemProps = {
-  item: RssItem;
-  variant: "card" | "list";
-};
+/** Newsletters decorate their headlines. The words are enough. */
+export function cleanTitle(title: string): string {
+  const text = new DOMParser().parseFromString(title, "text/html").body.textContent ?? title;
+  return text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").trim() || title;
+}
 
-function SourceIcon({ item }: { item: RssItem }) {
-  const fallbackKey = item.source || item.title || "";
+export function shortDate(published: string): string {
+  const date = new Date(published);
+  if (isNaN(date.getTime())) return "";
+  // The year only helps once a story is old enough to be mistaken for this year's.
+  const old = Date.now() - date.getTime() > 300 * 86_400_000;
+  return date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: old ? "numeric" : undefined,
+  });
+}
+
+type Story = { summary: string; image?: string };
+const read = new WeakMap<RssItem, Story>();
+
+/** The opening words and first real picture of a story. Feeds send whole HTML pages, styles included. */
+export function readStory(item: RssItem): Story {
+  const known = read.get(item);
+  if (known) return known;
+  const body = new DOMParser().parseFromString(item.description ?? "", "text/html").body;
+  body.querySelectorAll("style, script, noscript, table, figcaption").forEach(el => el.remove());
+  const image =
+    item.previewImageUrl ||
+    [...body.querySelectorAll("img")]
+      .map(img => ({ src: img.getAttribute("src") ?? "", width: img.getAttribute("width") }))
+      .find(img => img.src.startsWith("https://") && !(img.width && Number(img.width) < 200))?.src;
+
+  const paragraph = [...body.querySelectorAll("p")]
+    .map(p => p.textContent?.replace(/\s+/g, " ").trim() ?? "")
+    .find(text => text.length > 60);
+  const text = paragraph ?? body.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  const summary = text.length > 220 ? `${text.slice(0, 220).replace(/\s+\S*$/, "")}…` : text;
+  const story = { summary, image };
+  read.set(item, story);
+  return story;
+}
+
+export function LeadStory({ item }: { item: RssItem }) {
+  const { summary, image: own } = readStory(item);
+  const cover = useCover(item.link, !!own);
+  const image = own ?? cover;
+  const [broken, setBroken] = useState(false);
+  const showImage = image && !broken;
   return (
-    <Box className={classes.sourceIconContainer}>
-      {item.sourceIconUrl ? (
+    <button type="button" className={classes.lead} onClick={() => openExternal(item.link)}>
+      {showImage && (
         <img
-          src={item.sourceIconUrl}
-          alt={item.source}
-          className={classes.sourceIconImg}
-          width={24}
-          height={24}
-          loading="lazy"
+          src={image}
+          alt=""
+          onError={() => setBroken(true)}
+          onLoad={e => {
+            // Tracking pixels and icons are not pictures.
+            if (e.currentTarget.naturalWidth < 240) setBroken(true);
+          }}
         />
-      ) : item.previewImageUrl ? (
+      )}
+      <span className={classes.leadText}>
+        <strong>{cleanTitle(item.title)}</strong>
+        {summary && <span className={classes.summary}>{summary}</span>}
+        <span className={classes.meta}>
+          {item.source}, {shortDate(item.published)}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function siteIcon(item: RssItem): string | undefined {
+  if (item.sourceIconUrl) return item.sourceIconUrl;
+  try {
+    return `${new URL(item.link).origin}/favicon.ico`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The story's own picture, else the site's logo, else its initials. */
+function Thumb({ item }: { item: RssItem }) {
+  const { image } = readStory(item);
+  const cover = useCover(item.link, !!image);
+  const [broken, setBroken] = useState<string[]>([]);
+  const choice = [
+    { src: image, logo: false },
+    { src: cover, logo: false },
+    { src: siteIcon(item), logo: true },
+  ].find(c => c.src && !broken.includes(c.src));
+  const next = () => setBroken(b => (choice?.src ? [...b, choice.src] : b));
+  return (
+    <span className={classes.thumb} aria-hidden>
+      {choice?.src ? (
         <img
-          src={item.previewImageUrl}
-          alt={item.source}
-          className={classes.sourcePreviewImg}
-          width={24}
-          height={24}
+          key={choice.src}
+          src={choice.src}
+          alt=""
           loading="lazy"
+          data-logo={choice.logo || undefined}
+          onError={next}
+          onLoad={e => {
+            if (!choice.logo && e.currentTarget.naturalWidth < 120) next();
+          }}
         />
       ) : (
-        <Box className={classes.avatar} style={{ background: stringToColor(fallbackKey) }}>
-          {getInitials(fallbackKey)}
-        </Box>
+        getInitials(item.source || item.title)
       )}
-    </Box>
+    </span>
   );
 }
 
-export function FeedItem({ item, variant }: FeedItemProps) {
-  if (variant === "card") {
-    return (
-      <Paper withBorder key={item.link} p="sm" className={classes.feedCard}>
-        <Group align="flex-start" gap={8} wrap="nowrap">
-          <SourceIcon item={item} />
-          <Stack gap={4} flex={1}>
-            <Anchor
-              component="button"
-              className={classes.feedTitle}
-              onClick={() => openExternal(item.link)}
-              ta="left"
-              fw={500}
-              size="sm"
-            >
-              {item.title}
-            </Anchor>
-            <Text size="xs" c="dimmed">
-              {item.source} · {item.publishedRelative}
-            </Text>
-          </Stack>
-        </Group>
-      </Paper>
-    );
-  }
-
+export default function FeedItem({ item }: { item: RssItem }) {
   return (
-    <Group
-      key={item.link}
-      className={classes.feedListRow}
-      justify="space-between"
-      wrap="nowrap"
-      onClick={() => openExternal(item.link)}
-    >
-      <Group gap={8} wrap="nowrap">
-        <SourceIcon item={item} />
-        <Stack gap={2}>
-          <Text fw={600} size="sm" className={classes.feedTitle}>
-            {item.title}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {item.source} · {item.publishedRelative}
-          </Text>
-        </Stack>
-      </Group>
-    </Group>
+    <button type="button" className={classes.story} onClick={() => openExternal(item.link)}>
+      <Thumb item={item} />
+      <span className={classes.storyText}>
+        <strong>{cleanTitle(item.title)}</strong>
+        <span className={classes.meta}>
+          {item.source}, {shortDate(item.published)}
+        </span>
+      </span>
+    </button>
   );
 }
-
-export default FeedItem;

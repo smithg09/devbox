@@ -1,19 +1,18 @@
 import {
-  Button,
-  Code,
-  CopyButton,
-  Group,
-  ScrollArea,
-  Stack,
-  Tabs,
-  Text,
-  Textarea,
-  Title,
-} from "@mantine/core";
+  Empty,
+  Pane,
+  PaneText,
+  SETTINGS_COLUMNS,
+  Split,
+  textFacts,
+  Workspace,
+} from "@/components/Pane";
+import { CopyButton } from "@/components/CopyButton";
+import { SegmentedControl, Button } from "@mantine/core";
 import { saveDataToFile } from "@/utils/functions";
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
-import { BsCheck, BsCopy, BsDownload, BsFiletypeDoc } from "react-icons/bs";
+import { BsDownload, BsFiletypeDoc } from "react-icons/bs";
 
 interface PageMeta {
   url: string;
@@ -123,110 +122,90 @@ export default function LlmsTxt() {
   const activeFilename = outputTab === "llms" ? "llms.txt" : "llms-full.txt";
 
   return (
-    <Stack className="overflow-padding" h="100%" gap="sm">
-      <Group gap="xs">
-        <BsFiletypeDoc size={18} />
-        <Title order={4}>llms.txt Generator</Title>
-      </Group>
-      <Text size="sm" c="dimmed">
-        Generate structured <Code>llms.txt</Code> and <Code>llms-full.txt</Code> files — the
-        emerging standard for making sites AI-readable.
-      </Text>
-
-      <Group align="start" h="100%" gap="md" wrap="nowrap" style={{ flex: 1, overflow: "hidden" }}>
-        <Stack w={360} gap="sm" style={{ flexShrink: 0 }}>
-          <Tabs value={inputTab} onChange={v => setInputTab(v ?? "urls")}>
-            <Tabs.List>
-              <Tabs.Tab value="urls">URLs</Tabs.Tab>
-              <Tabs.Tab value="content">Paste Content</Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="urls" pt="sm">
-              <Textarea
-                value={urlsText}
-                onChange={e => setUrlsText(e.currentTarget.value)}
-                placeholder="One URL per line&#10;https://example.com&#10;https://example.com/docs"
-                styles={{
-                  input: {
-                    fontFamily: "monospace",
-                    fontSize: 12,
-                    resize: "none",
-                    overflowY: "auto",
-                    height: "17rem",
-                    minHeight: "17rem",
-                  },
-                }}
-              />
-              <Text size="xs" c="dimmed" mt={4}>
-                Content is fetched natively. For large sites, paste content directly instead.
-              </Text>
-            </Tabs.Panel>
-            <Tabs.Panel value="content" pt="sm">
-              <Textarea
-                value={rawContent}
-                onChange={e => setRawContent(e.currentTarget.value)}
-                placeholder="Paste your site's content, documentation, or README here..."
-                styles={{
-                  input: {
-                    fontFamily: "monospace",
-                    fontSize: 12,
-                    resize: "none",
-                    overflowY: "auto",
-                    height: "17rem",
-                    minHeight: "17rem",
-                  },
-                }}
-              />
-            </Tabs.Panel>
-          </Tabs>
-          <Button size="sm" variant="filled" loading={loading} onClick={generate}>
-            Generate
-          </Button>
-        </Stack>
-
-        <Stack style={{ flex: 1, height: "100%" }} gap="sm">
-          {activeOutput ? (
-            <>
-              <Tabs value={outputTab} onChange={v => setOutputTab(v ?? "llms")}>
-                <Tabs.List>
-                  <Tabs.Tab value="llms">llms.txt</Tabs.Tab>
-                  <Tabs.Tab value="full">llms-full.txt</Tabs.Tab>
-                </Tabs.List>
-              </Tabs>
-              <Group gap="xs">
-                <CopyButton value={activeOutput}>
-                  {({ copied, copy }) => (
-                    <Button
-                      size="xs"
-                      variant="subtle"
-                      leftSection={copied ? <BsCheck size={12} /> : <BsCopy size={12} />}
-                      onClick={copy}
-                    >
-                      {copied ? "Copied" : "Copy"}
-                    </Button>
-                  )}
-                </CopyButton>
+    <Workspace>
+      <Split columns={SETTINGS_COLUMNS}>
+        <Pane
+          label={
+            <SegmentedControl
+              size="xs"
+              value={inputTab}
+              onChange={setInputTab}
+              data={[
+                { label: "From URLs", value: "urls" },
+                { label: "From text", value: "content" },
+              ]}
+            />
+          }
+          action={
+            <Button size="xs" loading={loading} onClick={generate}>
+              Generate files
+            </Button>
+          }
+          footer={
+            inputTab === "urls"
+              ? "One URL per line. For a large site, paste its text instead."
+              : textFacts(rawContent)
+          }
+        >
+          {inputTab === "urls" ? (
+            <PaneText
+              aria-label="Page URLs"
+              value={urlsText}
+              onChange={e => setUrlsText(e.currentTarget.value)}
+              placeholder={"https://example.com\nhttps://example.com/docs"}
+            />
+          ) : (
+            <PaneText
+              aria-label="Site text"
+              value={rawContent}
+              onChange={e => setRawContent(e.currentTarget.value)}
+              placeholder="Paste documentation, a README or page text"
+            />
+          )}
+        </Pane>
+        <Pane
+          label={
+            <SegmentedControl
+              size="xs"
+              value={outputTab}
+              onChange={setOutputTab}
+              data={[
+                { label: "llms.txt", value: "llms" },
+                { label: "llms-full.txt", value: "full" },
+              ]}
+            />
+          }
+          action={
+            activeOutput ? (
+              <>
+                <CopyButton
+                  value={activeOutput}
+                  variant="subtle"
+                  fullWidth={false}
+                  label="Copy file"
+                />
                 <Button
                   size="xs"
-                  variant="subtle"
-                  leftSection={<BsDownload size={12} />}
+                  variant="light"
+                  leftSection={<BsDownload size={13} />}
                   onClick={() => download(activeOutput, activeFilename)}
                 >
-                  Download {activeFilename}
+                  Download file
                 </Button>
-              </Group>
-              <ScrollArea style={{ flex: 1 }}>
-                <Code block style={{ fontSize: 12, whiteSpace: "pre-wrap" }}>
-                  {activeOutput}
-                </Code>
-              </ScrollArea>
-            </>
+              </>
+            ) : undefined
+          }
+          footer={activeOutput ? textFacts(activeOutput) : undefined}
+        >
+          {activeOutput ? (
+            <PaneText aria-label={activeFilename} readOnly value={activeOutput} />
           ) : (
-            <Text size="sm" c="dimmed" ta="center" mt="xl">
-              Enter URLs or paste content and click Generate
-            </Text>
+            <Empty icon={<BsFiletypeDoc />}>
+              llms.txt tells AI tools what is on a site. Add URLs or text, then generate both files.
+            </Empty>
           )}
-        </Stack>
-      </Group>
-    </Stack>
+        </Pane>
+      </Split>
+    </Workspace>
   );
 }
